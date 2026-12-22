@@ -1,16 +1,29 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.Image
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -23,19 +36,14 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items as staggeredItems
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.CloudDone
@@ -45,6 +53,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Label
+import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Sync
@@ -53,18 +62,23 @@ import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Menu
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,247 +86,225 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.data.model.NoteFilter
+import com.example.data.model.NoteColorKey
 import com.example.data.model.NoteItem
 import com.example.data.model.NoteType
+import com.example.data.model.SortMode
 import com.example.data.model.ViewMode
 import com.example.ui.components.ColorPickerSheet
+import com.example.ui.components.ExpressiveWavyCircularIndicator
+import com.example.ui.components.GlassChromeSurface
 import com.example.ui.components.LabelAssignSheet
 import com.example.ui.components.NoteCard
-import com.example.ui.theme.LocalIsDarkTheme
+import com.example.ui.components.WavySyncBar
+import com.example.ui.components.expressivePressScale
+import com.example.ui.theme.PugillaresMotion
 import com.example.ui.viewmodel.NotesUiState
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun NotesScreen(
     uiState: NotesUiState,
     onOpenDrawer: () -> Unit,
+    onOpenSearch: () -> Unit,
     onOpenSync: () -> Unit,
     onOpenNote: (String) -> Unit,
     onCreateNote: (NoteType) -> Unit,
-    onSearchQueryChange: (String) -> Unit,
-    onSelectFilter: (NoteFilter) -> Unit,
-    onSelectLabel: (String?) -> Unit,
+    onClearLabelFilter: () -> Unit,
     onToggleViewMode: () -> Unit,
+    onToggleSortMode: () -> Unit,
     onToggleSelection: (String) -> Unit,
     onClearSelection: () -> Unit,
     onToggleSelectedPinned: () -> Unit,
-    onColorSelected: (com.example.data.model.NoteColorKey) -> Unit,
+    onColorSelected: (NoteColorKey) -> Unit,
     onApplyLabelToSelected: (String) -> Unit,
     onCreateLabelAndApply: (String) -> Unit,
     onTrashSelected: () -> Unit,
+    onSwipeTrashNote: (String) -> Unit,
     onToggleChecklistItem: (itemId: String, checked: Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    onOpenPalettePicker: () -> Unit = {},
+    modifier: Modifier = Modifier,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null,
+    boundsTransform: BoundsTransform? = null
 ) {
-    var fabMenuExpanded by remember { mutableStateOf(false) }
     var showColorSheet by remember { mutableStateOf(false) }
     var showLabelSheet by remember { mutableStateOf(false) }
+
+    val activeLabelName = uiState.selectedLabelId?.let { id ->
+        uiState.labels.firstOrNull { it.id == id }?.name
+    }
+    val bg = MaterialTheme.colorScheme.background
+    val topScrimBrush = remember(bg) {
+        Brush.verticalGradient(
+            0f to bg.copy(alpha = 0.92f),
+            0.62f to bg.copy(alpha = 0.68f),
+            1f to Color.Transparent
+        )
+    }
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .windowInsetsPadding(WindowInsets.statusBars)
+            .background(bg)
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            // Top bar: Contextual Selection Bar OR Floating Search Pill + Brand header
-            if (uiState.isSelectionMode) {
-                SelectionTopBar(
-                    selectedCount = uiState.selectedNoteIds.size,
-                    onClear = onClearSelection,
-                    onPin = onToggleSelectedPinned,
-                    onColor = { showColorSheet = true },
-                    onLabel = { showLabelSheet = true },
-                    onTrash = onTrashSelected
-                )
-            } else {
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 840.dp)
-                        .padding(horizontal = 20.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    SyncStatusPill(
-                        uiState = uiState,
-                        onClick = onOpenSync
-                    )
-                }
+        // Detect label switches synchronously so the grid updates in place in 1 frame
+        // with zero teardown, zero alpha delay, and zero flying/bouncing cards.
+        var lastLabelId by remember { mutableStateOf(uiState.selectedLabelId) }
+        val isLabelSwitch = lastLabelId != uiState.selectedLabelId
+        SideEffect { lastLabelId = uiState.selectedLabelId }
 
-                Spacer(modifier = Modifier.height(10.dp))
-
-                SearchBarPill(
-                    query = uiState.searchQuery,
-                    viewMode = uiState.viewMode,
-                    onOpenDrawer = onOpenDrawer,
-                    onQueryChange = onSearchQueryChange,
-                    onToggleViewMode = onToggleViewMode,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 840.dp)
-                        .padding(horizontal = 16.dp)
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                FilterChipsRow(
-                    uiState = uiState,
-                    onSelectFilter = onSelectFilter,
-                    onSelectLabel = onSelectLabel,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 840.dp)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            // Main content area
-            if (uiState.notes.isEmpty()) {
-                EmptyNotesState(
-                    hasQuery = uiState.searchQuery.isNotBlank(),
-                    hasLabelFilter = uiState.selectedLabelId != null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                )
-            } else if (uiState.viewMode == ViewMode.GRID) {
-                NotesStaggeredGrid(
-                    pinned = uiState.pinnedNotes,
-                    others = uiState.otherNotes,
-                    selectedIds = uiState.selectedNoteIds,
-                    isSelectionMode = uiState.isSelectionMode,
-                    onOpenNote = onOpenNote,
-                    onToggleSelection = onToggleSelection,
-                    onToggleChecklistItem = onToggleChecklistItem,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                )
-            } else {
-                NotesLinearList(
-                    pinned = uiState.pinnedNotes,
-                    others = uiState.otherNotes,
-                    selectedIds = uiState.selectedNoteIds,
-                    isSelectionMode = uiState.isSelectionMode,
-                    onOpenNote = onOpenNote,
-                    onToggleSelection = onToggleSelection,
-                    onToggleChecklistItem = onToggleChecklistItem,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                )
-            }
-        }
-
-        // Scrim when FAB menu is open
-        AnimatedVisibility(
-            visible = fabMenuExpanded && !uiState.isSelectionMode,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            Box(
+        if (uiState.notes.isEmpty()) {
+            CleanEmptyNotesState(
+                hasLabelFilter = activeLabelName != null,
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.25f))
-                    .clickable { fabMenuExpanded = false }
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .padding(top = 72.dp)
+            )
+        } else {
+            NotesStaggeredGrid(
+                pinned = uiState.pinnedNotes,
+                others = uiState.otherNotes,
+                viewMode = uiState.viewMode,
+                selectedIds = uiState.selectedNoteIds,
+                isSelectionMode = uiState.isSelectionMode,
+                enableSwipeToTrash = uiState.viewMode == ViewMode.LIST && !uiState.isSelectionMode,
+                animateItems = !isLabelSwitch,
+                topExtraPadding = if (activeLabelName != null) 118.dp else 72.dp,
+                onOpenNote = onOpenNote,
+                onToggleSelection = onToggleSelection,
+                onSwipeTrashNote = onSwipeTrashNote,
+                onToggleChecklistItem = onToggleChecklistItem,
+                sharedTransitionScope = sharedTransitionScope,
+                animatedVisibilityScope = animatedVisibilityScope,
+                boundsTransform = boundsTransform,
+                modifier = Modifier.fillMaxSize()
             )
         }
 
-        // Expressive Expandable FAB Menu (Checklist / Text Note)
-        if (!uiState.isSelectionMode) {
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(end = 20.dp, bottom = 20.dp)
-            ) {
-                AnimatedVisibility(
-                    visible = fabMenuExpanded,
-                    enter = fadeIn(spring()) + expandVertically(spring(), expandFrom = Alignment.Bottom),
-                    exit = fadeOut(spring()) + shrinkVertically(spring(), shrinkTowards = Alignment.Bottom)
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.End,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        FabMenuOption(
-                            label = stringResource(R.string.fab_new_checklist),
-                            icon = Icons.Outlined.CheckBox,
-                            tag = "fab_create_checklist",
-                            onClick = {
-                                fabMenuExpanded = false
-                                onCreateNote(NoteType.CHECKLIST)
-                            }
-                        )
-                        FabMenuOption(
-                            label = stringResource(R.string.fab_new_note),
-                            icon = Icons.Outlined.EditNote,
-                            tag = "fab_create_note",
-                            onClick = {
-                                fabMenuExpanded = false
-                                onCreateNote(NoteType.TEXT)
-                            }
-                        )
-                    }
-                }
+        // Subtle fade scrim under status bar & frosted search pill (edges dissolve softly before glass!)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(108.dp)
+                .background(topScrimBrush)
+        )
 
-                if (fabMenuExpanded) {
-                    FloatingActionButton(
-                        onClick = { fabMenuExpanded = false },
-                        shape = RoundedCornerShape(20.dp),
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.testTag("fab_close_menu")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = stringResource(R.string.fab_close)
-                        )
-                    }
-                } else {
-                    ExtendedFloatingActionButton(
-                        onClick = { fabMenuExpanded = true },
-                        shape = RoundedCornerShape(20.dp),
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = null
-                            )
-                        },
-                        text = {
-                            Text(
-                                text = stringResource(R.string.fab_new),
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        },
-                        modifier = Modifier.testTag("fab_new_menu")
+        // Floating top chrome (Search Pill <-> Selection Action Bar via AnimatedContent)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.statusBars),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            AnimatedContent(
+                targetState = uiState.isSelectionMode,
+                transitionSpec = {
+                    (fadeIn(PugillaresMotion.fastEffects()) +
+                        slideInVertically(PugillaresMotion.fastSpatialOffset()) { -it / 2 }) togetherWith
+                        (fadeOut(PugillaresMotion.fastEffects()) +
+                            slideOutVertically(PugillaresMotion.fastSpatialOffset()) { -it / 2 })
+                },
+                label = "top_chrome_switch"
+            ) { selecting ->
+                if (selecting) {
+                    SelectionTopBar(
+                        selectedCount = uiState.selectedNoteIds.size,
+                        onClear = onClearSelection,
+                        onPin = onToggleSelectedPinned,
+                        onColor = { showColorSheet = true },
+                        onLabel = { showLabelSheet = true },
+                        onTrash = onTrashSelected
                     )
+                } else {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        KeepTopSearchBar(
+                            uiState = uiState,
+                            onOpenDrawer = onOpenDrawer,
+                            onOpenSearch = onOpenSearch,
+                            onToggleViewMode = onToggleViewMode,
+                            onToggleSortMode = onToggleSortMode,
+                            onOpenSync = onOpenSync,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .widthIn(max = 960.dp)
+                                .padding(horizontal = 8.dp, vertical = 8.dp)
+                        )
+
+                        // Subtle M3E wavy progress line only during active background sync
+                        AnimatedVisibility(
+                            visible = uiState.isSyncing,
+                            enter = fadeIn(PugillaresMotion.fastEffects()) + expandVertically(),
+                            exit = fadeOut(PugillaresMotion.fastEffects()) + shrinkVertically()
+                        ) {
+                            WavySyncBar(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .widthIn(max = 900.dp)
+                                    .padding(horizontal = 24.dp)
+                            )
+                        }
+
+                        AnimatedVisibility(
+                            visible = activeLabelName != null,
+                            enter = fadeIn(PugillaresMotion.fastEffectsFloat) +
+                                expandVertically(PugillaresMotion.fastSpatialIntSize),
+                            exit = fadeOut(PugillaresMotion.fastEffectsFloat) +
+                                shrinkVertically(PugillaresMotion.fastSpatialIntSize)
+                        ) {
+                            if (activeLabelName != null) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .widthIn(max = 960.dp)
+                                        .padding(horizontal = 12.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    InputChip(
+                                        selected = true,
+                                        onClick = onClearLabelFilter,
+                                        label = { Text(activeLabelName) },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Label,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        },
+                                        trailingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Close,
+                                                contentDescription = stringResource(R.string.search_clear),
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
+        }
+
+        // Isolated FAB Menu composable so toggling/animating never recomposes the grid underneath
+        if (!uiState.isSelectionMode) {
+            MorphingFabMenu(
+                onCreateNote = onCreateNote,
+                modifier = Modifier.fillMaxSize()
+            )
         }
     }
 
@@ -320,7 +312,8 @@ fun NotesScreen(
         ColorPickerSheet(
             selectedColor = null,
             onSelect = onColorSelected,
-            onDismiss = { showColorSheet = false }
+            onDismiss = { showColorSheet = false },
+            onOpenPalettePicker = onOpenPalettePicker
         )
     }
 
@@ -336,6 +329,297 @@ fun NotesScreen(
 }
 
 @Composable
+private fun MorphingFabMenu(
+    onCreateNote: (NoteType) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var fabMenuExpanded by remember { mutableStateOf(false) }
+
+    val fabRotation = animateFloatAsState(
+        targetValue = if (fabMenuExpanded) 45f else 0f,
+        animationSpec = PugillaresMotion.fastSpatialFloat,
+        label = "fab_rot"
+    )
+    val fabRadius by animateDpAsState(
+        targetValue = if (fabMenuExpanded) 28.dp else 18.dp,
+        animationSpec = PugillaresMotion.fastSpatialDp,
+        label = "fab_radius"
+    )
+
+    Box(modifier = modifier) {
+        AnimatedVisibility(
+            visible = fabMenuExpanded,
+            enter = fadeIn(PugillaresMotion.fastEffectsFloat),
+            exit = fadeOut(PugillaresMotion.fastEffectsFloat)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.24f))
+                    .clickable { fabMenuExpanded = false }
+            )
+        }
+
+        Column(
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(end = 18.dp, bottom = 18.dp)
+        ) {
+            AnimatedVisibility(
+                visible = fabMenuExpanded,
+                enter = fadeIn(PugillaresMotion.fastEffectsFloat) +
+                    scaleIn(PugillaresMotion.emphasizedSpatialFloat, initialScale = 0.84f) +
+                    expandVertically(PugillaresMotion.fastSpatialIntSize, expandFrom = Alignment.Bottom),
+                exit = fadeOut(PugillaresMotion.fastEffectsFloat) +
+                    scaleOut(PugillaresMotion.fastSpatialFloat, targetScale = 0.88f) +
+                    shrinkVertically(PugillaresMotion.fastSpatialIntSize, shrinkTowards = Alignment.Bottom)
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    FabMenuOption(
+                        label = stringResource(R.string.fab_new_checklist),
+                        icon = Icons.Outlined.CheckBox,
+                        tag = "fab_create_checklist",
+                        onClick = {
+                            fabMenuExpanded = false
+                            onCreateNote(NoteType.CHECKLIST)
+                        }
+                    )
+                    FabMenuOption(
+                        label = stringResource(R.string.fab_new_note),
+                        icon = Icons.Outlined.EditNote,
+                        tag = "fab_create_note",
+                        onClick = {
+                            fabMenuExpanded = false
+                            onCreateNote(NoteType.TEXT)
+                        }
+                    )
+                }
+            }
+
+            val fabInteraction = remember { MutableInteractionSource() }
+            FloatingActionButton(
+                onClick = { fabMenuExpanded = !fabMenuExpanded },
+                interactionSource = fabInteraction,
+                shape = RoundedCornerShape(fabRadius),
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                elevation = FloatingActionButtonDefaults.elevation(
+                    defaultElevation = 3.dp,
+                    pressedElevation = 6.dp
+                ),
+                modifier = Modifier
+                    .size(56.dp)
+                    .expressivePressScale(fabInteraction, pressedScale = 0.92f)
+                    .testTag(if (fabMenuExpanded) "fab_close_menu" else "fab_new_menu")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = stringResource(
+                        if (fabMenuExpanded) R.string.fab_close else R.string.fab_new
+                    ),
+                    modifier = Modifier
+                        .size(26.dp)
+                        .graphicsLayer { rotationZ = fabRotation.value }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun KeepTopSearchBar(
+    uiState: NotesUiState,
+    onOpenDrawer: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onToggleViewMode: () -> Unit,
+    onToggleSortMode: () -> Unit,
+    onOpenSync: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        IconButton(
+            onClick = onOpenDrawer,
+            modifier = Modifier.testTag("drawer_menu_button")
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Menu,
+                contentDescription = stringResource(R.string.open_menu),
+                tint = MaterialTheme.colorScheme.onSurface
+            )
+        }
+
+        GlassChromeSurface(
+            modifier = Modifier
+                .weight(1f)
+                .height(50.dp)
+                .testTag("search_bar_pill"),
+            shape = CircleShape,
+            elevation = 2.dp
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(start = 18.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .clickable(onClick = onOpenSearch),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Text(
+                        text = stringResource(R.string.search_placeholder),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                // AnimatedContent smoothly switches Grid <-> List icon
+                IconButton(
+                    onClick = onToggleViewMode,
+                    modifier = Modifier.testTag("view_mode_toggle")
+                ) {
+                    AnimatedContent(
+                        targetState = uiState.viewMode,
+                        transitionSpec = {
+                            fadeIn(PugillaresMotion.fastEffects()) togetherWith
+                                fadeOut(PugillaresMotion.fastEffects())
+                        },
+                        label = "view_mode_icon"
+                    ) { mode ->
+                        Icon(
+                            imageVector = if (mode == ViewMode.GRID) Icons.Outlined.ViewAgenda
+                            else Icons.Outlined.GridView,
+                            contentDescription = stringResource(
+                                if (mode == ViewMode.GRID) R.string.view_toggle_list
+                                else R.string.view_toggle_grid
+                            ),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+
+                IconButton(
+                    onClick = onToggleSortMode,
+                    modifier = Modifier.testTag("sort_mode_toggle")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.SwapVert,
+                        contentDescription = stringResource(R.string.sort_toggle),
+                        tint = if (uiState.sortMode == SortMode.UPDATED_DESC)
+                            MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+        }
+
+        SyncAvatarButton(uiState = uiState, onClick = onOpenSync)
+    }
+}
+
+@Composable
+private fun SyncAvatarButton(
+    uiState: NotesUiState,
+    onClick: () -> Unit
+) {
+    val (icon, bg, tint, desc) = when {
+        uiState.isSyncing -> Quad(
+            Icons.Outlined.Sync,
+            MaterialTheme.colorScheme.primaryContainer,
+            MaterialTheme.colorScheme.onPrimaryContainer,
+            stringResource(R.string.sync_status_syncing)
+        )
+        !uiState.syncSettings.isServerConfigured -> Quad(
+            Icons.Outlined.CloudOff,
+            MaterialTheme.colorScheme.surfaceContainerHigh,
+            MaterialTheme.colorScheme.onSurfaceVariant,
+            stringResource(R.string.sync_status_offline)
+        )
+        uiState.syncSettings.lastSyncError != null -> Quad(
+            Icons.Outlined.SyncProblem,
+            MaterialTheme.colorScheme.errorContainer,
+            MaterialTheme.colorScheme.error,
+            stringResource(R.string.sync_status_error)
+        )
+        uiState.syncStats.totalPending > 0 -> Quad(
+            Icons.Outlined.CloudQueue,
+            MaterialTheme.colorScheme.primaryContainer,
+            MaterialTheme.colorScheme.onPrimaryContainer,
+            stringResource(R.string.sync_status_pending, uiState.syncStats.totalPending)
+        )
+        else -> Quad(
+            Icons.Outlined.CloudDone,
+            MaterialTheme.colorScheme.tertiaryContainer,
+            MaterialTheme.colorScheme.onTertiaryContainer,
+            stringResource(R.string.sync_status_synced)
+        )
+    }
+
+    val animatedBg by animateColorAsState(
+        targetValue = bg,
+        animationSpec = PugillaresMotion.defaultEffectsSpec,
+        label = "sync_avatar_bg"
+    )
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.testTag("sync_status_pill")
+    ) {
+        Surface(
+            modifier = Modifier.size(34.dp),
+            shape = CircleShape,
+            color = animatedBg
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                AnimatedContent(
+                    targetState = uiState.isSyncing to icon,
+                    transitionSpec = {
+                        (fadeIn(PugillaresMotion.fastEffectsFloat) +
+                            scaleIn(PugillaresMotion.emphasizedSpatialFloat, initialScale = 0.72f)) togetherWith
+                            (fadeOut(PugillaresMotion.fastEffectsFloat) +
+                                scaleOut(PugillaresMotion.fastSpatialFloat, targetScale = 0.72f))
+                    },
+                    label = "sync_avatar_icon"
+                ) { (syncing, currentIcon) ->
+                    if (syncing) {
+                        ExpressiveWavyCircularIndicator(
+                            size = 20.dp,
+                            strokeWidth = 2.dp,
+                            color = tint
+                        )
+                    } else {
+                        Icon(
+                            imageVector = currentIcon,
+                            contentDescription = desc,
+                            tint = tint,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+
+@Composable
 private fun FabMenuOption(
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -349,10 +633,9 @@ private fun FabMenuOption(
             .testTag(tag)
             .clickable(onClick = onClick)
     ) {
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 2.dp
+        GlassChromeSurface(
+            shape = CircleShape,
+            elevation = 2.dp
         ) {
             Text(
                 text = label,
@@ -363,182 +646,11 @@ private fun FabMenuOption(
         }
         SmallFloatingActionButton(
             onClick = onClick,
-            shape = RoundedCornerShape(16.dp),
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+            shape = RoundedCornerShape(14.dp),
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label
-            )
-        }
-    }
-}
-
-@Composable
-private fun SyncStatusPill(
-    uiState: NotesUiState,
-    onClick: () -> Unit
-) {
-    val (label, icon, container, content) = when {
-        uiState.isSyncing -> Quad(
-            stringResource(R.string.sync_status_syncing),
-            Icons.Outlined.Sync,
-            MaterialTheme.colorScheme.primaryContainer,
-            MaterialTheme.colorScheme.onPrimaryContainer
-        )
-        !uiState.syncSettings.isServerConfigured -> Quad(
-            if (uiState.syncStats.totalPending > 0)
-                stringResource(R.string.sync_status_pending, uiState.syncStats.totalPending)
-            else stringResource(R.string.sync_status_offline),
-            Icons.Outlined.CloudOff,
-            MaterialTheme.colorScheme.surfaceContainerHigh,
-            MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        uiState.syncSettings.lastSyncError != null -> Quad(
-            stringResource(R.string.sync_status_error),
-            Icons.Outlined.SyncProblem,
-            MaterialTheme.colorScheme.errorContainer,
-            MaterialTheme.colorScheme.error
-        )
-        uiState.syncStats.totalPending > 0 -> Quad(
-            stringResource(R.string.sync_status_pending, uiState.syncStats.totalPending),
-            Icons.Outlined.CloudQueue,
-            MaterialTheme.colorScheme.secondaryContainer,
-            MaterialTheme.colorScheme.onSecondaryContainer
-        )
-        else -> Quad(
-            stringResource(R.string.sync_status_synced),
-            Icons.Outlined.CloudDone,
-            MaterialTheme.colorScheme.tertiaryContainer,
-            MaterialTheme.colorScheme.onTertiaryContainer
-        )
-    }
-
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = container,
-        modifier = Modifier
-            .testTag("sync_status_pill")
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = content,
-                modifier = Modifier.size(16.dp)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = content,
-                maxLines = 1
-            )
-        }
-    }
-}
-
-private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
-
-@Composable
-private fun SearchBarPill(
-    query: String,
-    viewMode: ViewMode,
-    onOpenDrawer: () -> Unit,
-    onQueryChange: (String) -> Unit,
-    onToggleViewMode: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier.height(54.dp),
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 1.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(
-                onClick = onOpenDrawer,
-                modifier = Modifier.testTag("drawer_menu_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Menu,
-                    contentDescription = stringResource(R.string.open_menu),
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-            }
-
-            Icon(
-                imageVector = Icons.Rounded.Search,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-
-            Box(
-                modifier = Modifier.weight(1f),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                if (query.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.search_placeholder),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(
-                        color = MaterialTheme.colorScheme.onSurface
-                    ),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("search_input")
-                )
-            }
-
-            if (query.isNotEmpty()) {
-                IconButton(
-                    onClick = { onQueryChange("") },
-                    modifier = Modifier.testTag("search_clear_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = stringResource(R.string.search_clear),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            IconButton(
-                onClick = onToggleViewMode,
-                modifier = Modifier.testTag("view_mode_toggle")
-            ) {
-                Icon(
-                    imageVector = if (viewMode == ViewMode.GRID) Icons.Outlined.ViewAgenda
-                    else Icons.Outlined.GridView,
-                    contentDescription = stringResource(
-                        if (viewMode == ViewMode.GRID) R.string.view_toggle_list
-                        else R.string.view_toggle_grid
-                    ),
-                    tint = MaterialTheme.colorScheme.onSurface
-                )
-            }
+            Icon(imageVector = icon, contentDescription = label)
         }
     }
 }
@@ -552,10 +664,12 @@ private fun SelectionTopBar(
     onLabel: () -> Unit,
     onTrash: () -> Unit
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.primaryContainer,
-        tonalElevation = 2.dp
+    GlassChromeSurface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        shape = RoundedCornerShape(28.dp),
+        elevation = 3.dp
     ) {
         Row(
             modifier = Modifier
@@ -567,16 +681,11 @@ private fun SelectionTopBar(
                 onClick = onClear,
                 modifier = Modifier.testTag("selection_clear_button")
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = stringResource(R.string.selection_clear),
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.selection_clear))
             }
             Text(
-                text = stringResource(R.string.selection_count, selectedCount),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                text = "$selectedCount",
+                style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.weight(1f)
             )
             IconButton(onClick = onPin, modifier = Modifier.testTag("selection_pin_button")) {
@@ -595,279 +704,281 @@ private fun SelectionTopBar(
     }
 }
 
+/**
+ * Single LazyVerticalStaggeredGrid that smoothly morphs between Grid (2-4 cols) and List (1 col)
+ * using StaggeredGridCells.Fixed(columnCount) + animateItem(spatialPlacementSpec).
+ */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-private fun FilterChipsRow(
-    uiState: NotesUiState,
-    onSelectFilter: (NoteFilter) -> Unit,
-    onSelectLabel: (String?) -> Unit,
+fun NotesStaggeredGrid(
+    pinned: List<NoteItem>,
+    others: List<NoteItem>,
+    viewMode: ViewMode = ViewMode.GRID,
+    selectedIds: Set<String>,
+    isSelectionMode: Boolean,
+    enableSwipeToTrash: Boolean = false,
+    applyStatusBarInsets: Boolean = true,
+    animateItems: Boolean = true,
+    topExtraPadding: androidx.compose.ui.unit.Dp = 6.dp,
+    onOpenNote: (String) -> Unit,
+    onToggleSelection: (String) -> Unit,
+    onSwipeTrashNote: (String) -> Unit = {},
+    onToggleChecklistItem: (itemId: String, checked: Boolean) -> Unit,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null,
+    boundsTransform: BoundsTransform? = null,
     modifier: Modifier = Modifier
 ) {
-    LazyRow(
-        modifier = modifier,
-        contentPadding = PaddingValues(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        item(key = "filter_all") {
-            FilterChip(
-                selected = uiState.selectedLabelId == null && uiState.activeFilter == NoteFilter.ALL,
-                onClick = { onSelectFilter(NoteFilter.ALL) },
-                label = { Text(stringResource(R.string.filter_all)) },
-                shape = RoundedCornerShape(14.dp),
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                ),
-                modifier = Modifier.testTag("chip_filter_all")
-            )
+    BoxWithConstraints(modifier = modifier) {
+        val columnCount = when {
+            viewMode == ViewMode.LIST -> 1
+            maxWidth >= 900.dp -> 4
+            maxWidth >= 600.dp -> 3
+            else -> 2
         }
-        item(key = "filter_pinned") {
-            FilterChip(
-                selected = uiState.selectedLabelId == null && uiState.activeFilter == NoteFilter.PINNED,
-                onClick = { onSelectFilter(NoteFilter.PINNED) },
-                label = { Text(stringResource(R.string.filter_pinned)) },
-                shape = RoundedCornerShape(14.dp),
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                ),
-                modifier = Modifier.testTag("chip_filter_pinned")
-            )
+
+        val gridModifier = if (applyStatusBarInsets) {
+            Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.statusBars)
+        } else {
+            Modifier.fillMaxSize()
         }
-        item(key = "filter_checklists") {
-            FilterChip(
-                selected = uiState.selectedLabelId == null && uiState.activeFilter == NoteFilter.CHECKLISTS,
-                onClick = { onSelectFilter(NoteFilter.CHECKLISTS) },
-                label = { Text(stringResource(R.string.filter_checklists)) },
-                shape = RoundedCornerShape(14.dp),
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                ),
-                modifier = Modifier.testTag("chip_filter_checklists")
-            )
-        }
-        items(uiState.labels, key = { "label_${it.id}" }) { label ->
-            FilterChip(
-                selected = uiState.selectedLabelId == label.id,
-                onClick = {
-                    if (uiState.selectedLabelId == label.id) onSelectLabel(null)
-                    else onSelectLabel(label.id)
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Outlined.Label,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
+
+        LazyVerticalStaggeredGrid(
+            columns = StaggeredGridCells.Fixed(columnCount),
+            modifier = gridModifier,
+            contentPadding = PaddingValues(
+                start = 10.dp,
+                end = 10.dp,
+                top = topExtraPadding,
+                bottom = 112.dp
+            ),
+            verticalItemSpacing = 10.dp,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (pinned.isNotEmpty()) {
+                item(span = StaggeredGridItemSpan.FullLine, key = "header_pinned") {
+                    SectionHeader(
+                        title = stringResource(R.string.section_pinned),
+                        modifier = if (animateItems) {
+                            Modifier.animateItem(
+                                fadeInSpec = PugillaresMotion.fastEffectsFloat,
+                                placementSpec = PugillaresMotion.defaultSpatialOffset,
+                                fadeOutSpec = PugillaresMotion.fastEffectsFloat
+                            )
+                        } else Modifier
                     )
-                },
-                label = { Text(label.name) },
-                shape = RoundedCornerShape(14.dp),
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer
-                ),
-                modifier = Modifier.testTag("chip_label_${label.id}")
-            )
+                }
+                staggeredItems(
+                    items = pinned,
+                    key = { it.id },
+                    contentType = { it.noteType }
+                ) { note ->
+                    val itemModifier = if (animateItems) {
+                        Modifier.animateItem(
+                            fadeInSpec = PugillaresMotion.fastEffectsFloat,
+                            placementSpec = PugillaresMotion.defaultSpatialOffset,
+                            fadeOutSpec = PugillaresMotion.fastEffectsFloat
+                        )
+                    } else Modifier
+                    SwipeableNoteWrapper(
+                        note = note,
+                        enabled = enableSwipeToTrash,
+                        onSwipeTrash = { onSwipeTrashNote(note.id) },
+                        modifier = itemModifier
+                    ) {
+                        NoteCard(
+                            note = note,
+                            isSelected = note.id in selectedIds,
+                            isSelectionMode = isSelectionMode,
+                            onClick = { if (isSelectionMode) onToggleSelection(note.id) else onOpenNote(note.id) },
+                            onLongClick = { onToggleSelection(note.id) },
+                            onToggleChecklistItem = onToggleChecklistItem,
+                            sharedTransitionScope = sharedTransitionScope,
+                            animatedVisibilityScope = animatedVisibilityScope,
+                            boundsTransform = boundsTransform
+                        )
+                    }
+                }
+            }
+
+            if (others.isNotEmpty()) {
+                if (pinned.isNotEmpty()) {
+                    item(span = StaggeredGridItemSpan.FullLine, key = "header_others") {
+                        SectionHeader(
+                            title = stringResource(R.string.section_others),
+                            modifier = if (animateItems) {
+                                Modifier
+                                    .padding(top = 6.dp)
+                                    .animateItem(
+                                        fadeInSpec = PugillaresMotion.fastEffectsFloat,
+                                        placementSpec = PugillaresMotion.defaultSpatialOffset,
+                                        fadeOutSpec = PugillaresMotion.fastEffectsFloat
+                                    )
+                            } else Modifier.padding(top = 6.dp)
+                        )
+                    }
+                }
+                staggeredItems(
+                    items = others,
+                    key = { it.id },
+                    contentType = { it.noteType }
+                ) { note ->
+                    val itemModifier = if (animateItems) {
+                        Modifier.animateItem(
+                            fadeInSpec = PugillaresMotion.fastEffectsFloat,
+                            placementSpec = PugillaresMotion.defaultSpatialOffset,
+                            fadeOutSpec = PugillaresMotion.fastEffectsFloat
+                        )
+                    } else Modifier
+                    SwipeableNoteWrapper(
+                        note = note,
+                        enabled = enableSwipeToTrash,
+                        onSwipeTrash = { onSwipeTrashNote(note.id) },
+                        modifier = itemModifier
+                    ) {
+                        NoteCard(
+                            note = note,
+                            isSelected = note.id in selectedIds,
+                            isSelectionMode = isSelectionMode,
+                            onClick = { if (isSelectionMode) onToggleSelection(note.id) else onOpenNote(note.id) },
+                            onLongClick = { onToggleSelection(note.id) },
+                            onToggleChecklistItem = onToggleChecklistItem,
+                            sharedTransitionScope = sharedTransitionScope,
+                            animatedVisibilityScope = animatedVisibilityScope,
+                            boundsTransform = boundsTransform
+                        )
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun NotesStaggeredGrid(
-    pinned: List<NoteItem>,
-    others: List<NoteItem>,
-    selectedIds: Set<String>,
-    isSelectionMode: Boolean,
-    onOpenNote: (String) -> Unit,
-    onToggleSelection: (String) -> Unit,
-    onToggleChecklistItem: (itemId: String, checked: Boolean) -> Unit,
-    modifier: Modifier = Modifier
+private fun SwipeableNoteWrapper(
+    note: NoteItem,
+    enabled: Boolean,
+    onSwipeTrash: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
 ) {
-    LazyVerticalStaggeredGrid(
-        columns = StaggeredGridCells.Adaptive(minSize = 165.dp),
-        modifier = modifier,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
-        verticalItemSpacing = 12.dp,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        if (pinned.isNotEmpty()) {
-            item(span = StaggeredGridItemSpan.FullLine, key = "header_pinned") {
-                SectionHeader(title = stringResource(R.string.section_pinned))
-            }
-            staggeredItems(
-                items = pinned,
-                key = { it.id },
-                contentType = { it.noteType }
-            ) { note ->
-                NoteCard(
-                    note = note,
-                    isSelected = note.id in selectedIds,
-                    isSelectionMode = isSelectionMode,
-                    onClick = { if (isSelectionMode) onToggleSelection(note.id) else onOpenNote(note.id) },
-                    onLongClick = { onToggleSelection(note.id) },
-                    onToggleChecklistItem = onToggleChecklistItem
-                )
+    if (!enabled) {
+        Box(modifier = modifier) { content() }
+        return
+    }
+
+    val haptic = LocalHapticFeedback.current
+    val dismissState = rememberSwipeToDismissBoxState(
+        confirmValueChange = { value ->
+            if (value == SwipeToDismissBoxValue.EndToStart || value == SwipeToDismissBoxValue.StartToEnd) {
+                onSwipeTrash()
+                true
+            } else {
+                false
             }
         }
+    )
 
-        if (others.isNotEmpty()) {
-            if (pinned.isNotEmpty()) {
-                item(span = StaggeredGridItemSpan.FullLine, key = "header_others") {
-                    SectionHeader(
-                        title = stringResource(R.string.section_others),
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
-                }
-            }
-            staggeredItems(
-                items = others,
-                key = { it.id },
-                contentType = { it.noteType }
-            ) { note ->
-                NoteCard(
-                    note = note,
-                    isSelected = note.id in selectedIds,
-                    isSelectionMode = isSelectionMode,
-                    onClick = { if (isSelectionMode) onToggleSelection(note.id) else onOpenNote(note.id) },
-                    onLongClick = { onToggleSelection(note.id) },
-                    onToggleChecklistItem = onToggleChecklistItem
-                )
-            }
+    val crossed by remember {
+        derivedStateOf { dismissState.targetValue != SwipeToDismissBoxValue.Settled }
+    }
+    LaunchedEffect(crossed) {
+        if (crossed) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         }
     }
-}
 
-@Composable
-private fun NotesLinearList(
-    pinned: List<NoteItem>,
-    others: List<NoteItem>,
-    selectedIds: Set<String>,
-    isSelectionMode: Boolean,
-    onOpenNote: (String) -> Unit,
-    onToggleSelection: (String) -> Unit,
-    onToggleChecklistItem: (itemId: String, checked: Boolean) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    LazyColumn(
-        modifier = modifier,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 112.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        if (pinned.isNotEmpty()) {
-            item(key = "list_header_pinned") {
-                SectionHeader(
-                    title = stringResource(R.string.section_pinned),
-                    modifier = Modifier.widthIn(max = 700.dp)
-                )
-            }
-            items(
-                items = pinned,
-                key = { it.id },
-                contentType = { it.noteType }
-            ) { note ->
-                NoteCard(
-                    note = note,
-                    isSelected = note.id in selectedIds,
-                    isSelectionMode = isSelectionMode,
-                    onClick = { if (isSelectionMode) onToggleSelection(note.id) else onOpenNote(note.id) },
-                    onLongClick = { onToggleSelection(note.id) },
-                    onToggleChecklistItem = onToggleChecklistItem,
-                    modifier = Modifier.widthIn(max = 700.dp)
-                )
-            }
-        }
+    val bgColor by animateColorAsState(
+        targetValue = if (crossed) MaterialTheme.colorScheme.primaryContainer
+        else MaterialTheme.colorScheme.surfaceContainerHigh,
+        animationSpec = PugillaresMotion.defaultEffectsSpec,
+        label = "swipe_bg"
+    )
+    val iconScale = animateFloatAsState(
+        targetValue = if (crossed) 1.25f else 0.9f,
+        animationSpec = PugillaresMotion.fastSpatialFloat,
+        label = "swipe_icon_scale"
+    )
 
-        if (others.isNotEmpty()) {
-            if (pinned.isNotEmpty()) {
-                item(key = "list_header_others") {
-                    SectionHeader(
-                        title = stringResource(R.string.section_others),
-                        modifier = Modifier
-                            .widthIn(max = 700.dp)
-                            .padding(top = 8.dp)
-                    )
-                }
+    SwipeToDismissBox(
+        state = dismissState,
+        modifier = modifier.clip(RoundedCornerShape(16.dp)),
+        backgroundContent = {
+            val align = if (dismissState.dismissDirection == SwipeToDismissBoxValue.StartToEnd) {
+                Alignment.CenterStart
+            } else {
+                Alignment.CenterEnd
             }
-            items(
-                items = others,
-                key = { it.id },
-                contentType = { it.noteType }
-            ) { note ->
-                NoteCard(
-                    note = note,
-                    isSelected = note.id in selectedIds,
-                    isSelectionMode = isSelectionMode,
-                    onClick = { if (isSelectionMode) onToggleSelection(note.id) else onOpenNote(note.id) },
-                    onLongClick = { onToggleSelection(note.id) },
-                    onToggleChecklistItem = onToggleChecklistItem,
-                    modifier = Modifier.widthIn(max = 700.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(bgColor)
+                    .padding(horizontal = 24.dp),
+                contentAlignment = align
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Delete,
+                    contentDescription = stringResource(R.string.editor_move_to_trash),
+                    tint = if (crossed) MaterialTheme.colorScheme.onPrimaryContainer
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.graphicsLayer {
+                        val s = iconScale.value
+                        scaleX = s
+                        scaleY = s
+                    }
                 )
             }
-        }
-    }
+        },
+        content = { content() }
+    )
 }
 
 @Composable
 private fun SectionHeader(title: String, modifier: Modifier = Modifier) {
     Text(
         text = title.uppercase(),
-        style = MaterialTheme.typography.labelMedium,
+        style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 2.dp)
+            .padding(horizontal = 6.dp, vertical = 2.dp)
     )
 }
 
 @Composable
-private fun EmptyNotesState(
-    hasQuery: Boolean,
+private fun CleanEmptyNotesState(
     hasLabelFilter: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val isDark = LocalIsDarkTheme.current
     Column(
         modifier = modifier.padding(horizontal = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        if (!hasQuery && !hasLabelFilter) {
-            Surface(
-                shape = RoundedCornerShape(28.dp),
-                color = if (isDark) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.background,
-                modifier = Modifier.size(width = 240.dp, height = 180.dp)
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_empty_notes_1797971471141),
-                    contentDescription = stringResource(R.string.cd_empty_notes),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            Spacer(modifier = Modifier.height(20.dp))
-        }
-        val title = when {
-            hasQuery -> stringResource(R.string.empty_search_title)
-            hasLabelFilter -> stringResource(R.string.empty_label_title)
-            else -> stringResource(R.string.empty_notes_title)
-        }
-        val subtitle = when {
-            hasQuery -> stringResource(R.string.empty_search_subtitle)
-            hasLabelFilter -> stringResource(R.string.empty_label_subtitle)
-            else -> stringResource(R.string.empty_notes_subtitle)
-        }
+        Icon(
+            imageVector = Icons.Outlined.Lightbulb,
+            contentDescription = stringResource(R.string.cd_empty_notes),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+            modifier = Modifier.size(88.dp)
+        )
+        Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = title,
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onBackground,
+            text = stringResource(
+                if (hasLabelFilter) R.string.empty_label_title else R.string.empty_notes_title
+            ),
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = subtitle,
+            text = stringResource(
+                if (hasLabelFilter) R.string.empty_label_subtitle else R.string.empty_notes_subtitle
+            ),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
             textAlign = TextAlign.Center
         )
     }

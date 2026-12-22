@@ -1,6 +1,11 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -46,6 +51,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.LabelItem
+import com.example.ui.components.expressivePressScale
+import com.example.ui.theme.PugillaresMotion
 
 @Composable
 fun LabelsScreen(
@@ -116,6 +123,7 @@ fun LabelsScreen(
                         .testTag("labels_create_input")
                 )
                 Spacer(modifier = Modifier.width(10.dp))
+                val createInteraction = remember { MutableInteractionSource() }
                 Button(
                     onClick = {
                         val trimmed = newLabelText.trim()
@@ -125,8 +133,10 @@ fun LabelsScreen(
                         }
                     },
                     shape = RoundedCornerShape(16.dp),
+                    interactionSource = createInteraction,
                     modifier = Modifier
                         .height(52.dp)
+                        .expressivePressScale(createInteraction, pressedScale = 0.94f)
                         .testTag("labels_create_button")
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = null)
@@ -137,24 +147,38 @@ fun LabelsScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            if (labels.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.labels_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 24.dp, start = 4.dp, end = 4.dp)
-                )
-            } else {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(bottom = 24.dp)
-                ) {
-                    items(labels, key = { it.id }) { label ->
-                        Surface(
-                            shape = RoundedCornerShape(18.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
+            AnimatedContent(
+                targetState = labels.isEmpty(),
+                transitionSpec = {
+                    fadeIn(PugillaresMotion.fastEffectsFloat) togetherWith
+                        fadeOut(PugillaresMotion.fastEffectsFloat)
+                },
+                label = "labels_empty_switch"
+            ) { empty ->
+                if (empty) {
+                    Text(
+                        text = stringResource(R.string.labels_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 24.dp, start = 4.dp, end = 4.dp)
+                    )
+                } else {
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(bottom = 24.dp)
+                    ) {
+                        items(labels, key = { it.id }) { label ->
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .animateItem(
+                                        fadeInSpec = PugillaresMotion.fastEffectsFloat,
+                                        placementSpec = PugillaresMotion.defaultSpatialOffset,
+                                        fadeOutSpec = PugillaresMotion.fastEffectsFloat
+                                    )
+                            ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -195,6 +219,7 @@ fun LabelsScreen(
                                         tint = MaterialTheme.colorScheme.error
                                     )
                                 }
+                            }
                             }
                         }
                     }

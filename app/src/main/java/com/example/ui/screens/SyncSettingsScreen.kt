@@ -1,5 +1,14 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,7 +35,6 @@ import androidx.compose.material.icons.outlined.HealthAndSafety
 import androidx.compose.material.icons.outlined.NoteAdd
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,7 +57,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.ui.components.ExpressiveWavyCircularIndicator
+import com.example.ui.components.WavySyncBar
 import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.PugillaresMotion
 import com.example.ui.viewmodel.SyncUiState
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -104,6 +115,21 @@ fun SyncSettingsScreen(
                 text = stringResource(R.string.sync_title),
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onBackground
+            )
+        }
+
+        AnimatedVisibility(
+            visible = uiState.isSyncing || uiState.isTestingHealth,
+            enter = fadeIn(PugillaresMotion.fastEffectsFloat) +
+                expandVertically(PugillaresMotion.fastSpatialIntSize),
+            exit = fadeOut(PugillaresMotion.fastEffectsFloat) +
+                shrinkVertically(PugillaresMotion.fastSpatialIntSize)
+        ) {
+            WavySyncBar(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 720.dp)
+                    .padding(horizontal = 24.dp, vertical = 2.dp)
             )
         }
 
@@ -176,24 +202,32 @@ fun SyncSettingsScreen(
                 }
             }
 
-            // Live Feedback Banner
+            // Live animated Feedback Banner
             val message = uiState.feedbackMessage ?: uiState.settings.lastSyncError
-            if (message != null) {
-                val isErr = if (uiState.feedbackMessage != null) uiState.feedbackIsError else true
-                item(key = "feedback_banner") {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = if (isErr) MaterialTheme.colorScheme.errorContainer
-                        else MaterialTheme.colorScheme.tertiaryContainer,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = message,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (isErr) MaterialTheme.colorScheme.error
-                            else MaterialTheme.colorScheme.onTertiaryContainer,
-                            modifier = Modifier.padding(14.dp)
-                        )
+            val isErr = if (uiState.feedbackMessage != null) uiState.feedbackIsError else true
+            item(key = "feedback_banner") {
+                AnimatedVisibility(
+                    visible = message != null,
+                    enter = fadeIn(PugillaresMotion.fastEffectsFloat) +
+                        expandVertically(PugillaresMotion.fastSpatialIntSize),
+                    exit = fadeOut(PugillaresMotion.fastEffectsFloat) +
+                        shrinkVertically(PugillaresMotion.fastSpatialIntSize)
+                ) {
+                    if (message != null) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (isErr) MaterialTheme.colorScheme.errorContainer
+                            else MaterialTheme.colorScheme.tertiaryContainer,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = message,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (isErr) MaterialTheme.colorScheme.error
+                                else MaterialTheme.colorScheme.onTertiaryContainer,
+                                modifier = Modifier.padding(14.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -294,7 +328,11 @@ fun SyncSettingsScreen(
                                     .testTag("sync_health_button")
                             ) {
                                 if (uiState.isTestingHealth) {
-                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    ExpressiveWavyCircularIndicator(
+                                        size = 18.dp,
+                                        strokeWidth = 2.dp,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
                                 } else {
                                     Icon(Icons.Outlined.HealthAndSafety, contentDescription = null, modifier = Modifier.size(18.dp))
                                 }
@@ -313,8 +351,8 @@ fun SyncSettingsScreen(
                                 .testTag("sync_now_button")
                         ) {
                             if (uiState.isSyncing) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
+                                ExpressiveWavyCircularIndicator(
+                                    size = 20.dp,
                                     strokeWidth = 2.dp,
                                     color = MaterialTheme.colorScheme.onPrimary
                                 )
@@ -409,15 +447,26 @@ private fun MetricCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1
             )
-            Text(
-                text = value,
-                style = if (isMono) MaterialTheme.typography.headlineSmall.copy(
-                    fontFamily = JetBrainsMonoFontFamily,
-                    fontWeight = FontWeight.Medium
-                ) else MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1
-            )
+            AnimatedContent(
+                targetState = value,
+                transitionSpec = {
+                    (fadeIn(PugillaresMotion.fastEffectsFloat) +
+                        slideInVertically(PugillaresMotion.fastSpatialOffset) { it / 2 }) togetherWith
+                        (fadeOut(PugillaresMotion.fastEffectsFloat) +
+                            slideOutVertically(PugillaresMotion.fastSpatialOffset) { -it / 2 })
+                },
+                label = "metric_value"
+            ) { animatedValue ->
+                Text(
+                    text = animatedValue,
+                    style = if (isMono) MaterialTheme.typography.headlineSmall.copy(
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontWeight = FontWeight.Medium
+                    ) else MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1
+                )
+            }
         }
     }
 }
@@ -425,11 +474,22 @@ private fun MetricCard(
 @Composable
 private fun QueueChip(label: String, count: Int) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = "$count",
-            style = MaterialTheme.typography.titleMedium.copy(fontFamily = JetBrainsMonoFontFamily),
-            color = if (count > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        AnimatedContent(
+            targetState = count,
+            transitionSpec = {
+                (fadeIn(PugillaresMotion.fastEffectsFloat) +
+                    slideInVertically(PugillaresMotion.fastSpatialOffset) { it / 2 }) togetherWith
+                    (fadeOut(PugillaresMotion.fastEffectsFloat) +
+                        slideOutVertically(PugillaresMotion.fastSpatialOffset) { -it / 2 })
+            },
+            label = "queue_count"
+        ) { animatedCount ->
+            Text(
+                text = "$animatedCount",
+                style = MaterialTheme.typography.titleMedium.copy(fontFamily = JetBrainsMonoFontFamily),
+                color = if (animatedCount > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,

@@ -104,7 +104,7 @@ class SyncViewModel(
     fun insertDemoNotes() {
         viewModelScope.launch {
             repository.insertDemoNotes()
-            feedback.value = "4 Demo-Notizen hinzugefügt" to false
+            feedback.value = "Beispiel-Notizen hinzugefügt" to false
         }
     }
 

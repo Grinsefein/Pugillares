@@ -1,8 +1,15 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,12 +34,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.outlined.AddBox
 import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
@@ -46,6 +55,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DragIndicator
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.MoreVert
@@ -61,30 +71,39 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.ChecklistItem
+import com.example.data.model.NoteColorKey
 import com.example.data.model.NoteType
 import com.example.ui.components.ColorPickerSheet
+import com.example.ui.components.ExpressiveLoadingIndicator
+import com.example.ui.components.GlassChromeSurface
 import com.example.ui.components.LabelAssignSheet
 import com.example.ui.theme.LocalIsDarkTheme
+import com.example.ui.theme.LocalPalettePreset
+import com.example.ui.theme.PugillaresMotion
 import com.example.ui.theme.palette
 import com.example.ui.viewmodel.EditorUiState
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun EditorScreen(
+    noteId: String,
     uiState: EditorUiState,
     onBack: () -> Unit,
     onTitleChange: (String) -> Unit,
@@ -97,7 +116,7 @@ fun EditorScreen(
     onMoveItem: (itemId: String, direction: Int) -> Unit,
     onToggleCheckedSection: () -> Unit,
     onTogglePin: () -> Unit,
-    onSelectColor: (com.example.data.model.NoteColorKey) -> Unit,
+    onSelectColor: (NoteColorKey) -> Unit,
     onToggleLabel: (String) -> Unit,
     onCreateAndAttachLabel: (String) -> Unit,
     onToggleNoteType: () -> Unit,
@@ -105,17 +124,27 @@ fun EditorScreen(
     onMoveToTrash: () -> Unit,
     onRestore: () -> Unit,
     onDeleteForever: () -> Unit,
-    modifier: Modifier = Modifier
+    onOpenPalettePicker: () -> Unit = {},
+    modifier: Modifier = Modifier,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null,
+    boundsTransform: BoundsTransform? = null
 ) {
     val note = uiState.note
     val isDark = LocalIsDarkTheme.current
+    val preset = LocalPalettePreset.current
     val targetBg = if (note != null) {
-        val pal = note.colorKey.palette()
+        val pal = note.colorKey.palette(preset)
         if (isDark) pal.darkBg else pal.lightBg
     } else {
         MaterialTheme.colorScheme.background
     }
-    val bgColor by animateColorAsState(targetValue = targetBg, animationSpec = spring(), label = "editor_bg")
+    // Zero-overshoot color transition using cached spring spec
+    val bgColor by animateColorAsState(
+        targetValue = targetBg,
+        animationSpec = PugillaresMotion.defaultEffectsSpec,
+        label = "editor_bg"
+    )
 
     var showColorSheet by remember { mutableStateOf(false) }
     var showLabelSheet by remember { mutableStateOf(false) }
@@ -123,20 +152,70 @@ fun EditorScreen(
 
     val isReadOnly = note?.isTrashed == true
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(bgColor)
-            .windowInsetsPadding(WindowInsets.statusBars)
-            .imePadding(),
-        horizontalAlignment = Alignment.CenterHorizontally
+    // Deferred GPU-layer pin micro-interaction
+    val pinRotation = animateFloatAsState(
+        targetValue = if (note?.isPinned == true) 0f else -25f,
+        animationSpec = PugillaresMotion.fastSpatialFloat,
+        label = "editor_pin_rot"
+    )
+    val pinScale = animateFloatAsState(
+        targetValue = if (note?.isPinned == true) 1.1f else 1f,
+        animationSpec = PugillaresMotion.fastSpatialFloat,
+        label = "editor_pin_scale"
+    )
+
+    // Decoupled background sharedBounds so LazyColumn + imePadding don't re-measure every animation frame
+    val sharedBgModifier = if (
+        sharedTransitionScope != null &&
+        animatedVisibilityScope != null &&
+        boundsTransform != null
     ) {
-        // Top App Bar
+        with(sharedTransitionScope) {
+            Modifier.sharedBounds(
+                sharedContentState = rememberSharedContentState(key = "note-container-$noteId"),
+                animatedVisibilityScope = animatedVisibilityScope,
+                boundsTransform = boundsTransform,
+                clipInOverlayDuringTransition = OverlayClip(RoundedCornerShape(0.dp))
+            )
+        }
+    } else {
+        Modifier
+    }
+
+    val toolbarEnterModifier = if (animatedVisibilityScope != null) {
+        with(animatedVisibilityScope) {
+            Modifier.animateEnterExit(
+                enter = fadeIn(PugillaresMotion.fastEffectsFloat) +
+                    slideInVertically(PugillaresMotion.defaultSpatialOffset) { it / 2 },
+                exit = fadeOut(PugillaresMotion.fastEffectsFloat) +
+                    slideOutVertically(PugillaresMotion.fastSpatialOffset) { it / 2 }
+            )
+        }
+    } else {
+        Modifier
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(sharedBgModifier)
+                .background(bgColor)
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .imePadding(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+        // Top bar with floating translucent pill action group
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 800.dp)
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .widthIn(max = 900.dp)
+                .padding(horizontal = 8.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(
@@ -153,83 +232,59 @@ fun EditorScreen(
             Spacer(modifier = Modifier.weight(1f))
 
             if (note != null && !isReadOnly) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                    modifier = Modifier.padding(end = 6.dp)
+                GlassChromeSurface(
+                    shape = RoundedCornerShape(24.dp),
+                    elevation = 1.dp,
+                    modifier = Modifier.padding(end = 4.dp)
                 ) {
-                    Text(
-                        text = stringResource(R.string.editor_saved_revision, note.localRevision),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
-
-                IconButton(
-                    onClick = onTogglePin,
-                    modifier = Modifier.testTag("editor_pin_button")
-                ) {
-                    Icon(
-                        imageVector = if (note.isPinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
-                        contentDescription = stringResource(if (note.isPinned) R.string.editor_unpin else R.string.editor_pin),
-                        tint = if (note.isPinned) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Box {
-                    IconButton(
-                        onClick = { showMoreMenu = true },
-                        modifier = Modifier.testTag("editor_more_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.MoreVert,
-                            contentDescription = stringResource(R.string.editor_more),
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = showMoreMenu,
-                        onDismissRequest = { showMoreMenu = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    stringResource(
-                                        if (note.noteType == NoteType.TEXT) R.string.editor_convert_checklist
-                                        else R.string.editor_convert_text
-                                    )
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = if (note.noteType == NoteType.TEXT) Icons.Outlined.CheckBox
-                                    else Icons.Outlined.Notes,
-                                    contentDescription = null
-                                )
-                            },
-                            onClick = {
-                                showMoreMenu = false
-                                onToggleNoteType()
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.editor_duplicate)) },
-                            leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null) },
-                            onClick = {
-                                showMoreMenu = false
-                                onDuplicate()
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.editor_move_to_trash)) },
-                            leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
-                            onClick = {
-                                showMoreMenu = false
-                                onMoveToTrash()
-                            }
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = onTogglePin,
+                            modifier = Modifier.testTag("editor_pin_button")
+                        ) {
+                            Icon(
+                                imageVector = if (note.isPinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
+                                contentDescription = stringResource(
+                                    if (note.isPinned) R.string.editor_unpin else R.string.editor_pin
+                                ),
+                                tint = if (note.isPinned) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .graphicsLayer {
+                                        rotationZ = pinRotation.value
+                                        val s = pinScale.value
+                                        scaleX = s
+                                        scaleY = s
+                                    }
+                            )
+                        }
+                        IconButton(
+                            onClick = onToggleNoteType,
+                            modifier = Modifier.testTag("editor_convert_type_button")
+                        ) {
+                            Icon(
+                                imageVector = if (note.noteType == NoteType.TEXT) Icons.Outlined.CheckBox
+                                else Icons.Outlined.Notes,
+                                contentDescription = stringResource(
+                                    if (note.noteType == NoteType.TEXT) R.string.editor_convert_checklist
+                                    else R.string.editor_convert_text
+                                ),
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = onMoveToTrash,
+                            modifier = Modifier.testTag("editor_trash_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Delete,
+                                contentDescription = stringResource(R.string.editor_move_to_trash),
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -239,59 +294,89 @@ fun EditorScreen(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 760.dp)
+                    .widthIn(max = 840.dp)
                     .padding(horizontal = 16.dp, vertical = 4.dp),
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.secondaryContainer
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
             ) {
                 Text(
                     text = stringResource(R.string.editor_trashed_banner),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                 )
             }
         }
 
-        // Scrollable editor content
-        if (note != null) {
+        if (note == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                ExpressiveLoadingIndicator(
+                    size = 56.dp,
+                    indicatorColor = MaterialTheme.colorScheme.primary,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                )
+            }
+        } else {
             val uncheckedItems = note.checklistItems.filterNot { it.isChecked }
             val checkedItems = note.checklistItems.filter { it.isChecked }
 
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 800.dp)
+                    .widthIn(max = 860.dp)
                     .weight(1f),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Title input
                 item(key = "title_field") {
+                    val titleSharedModifier = if (
+                        sharedTransitionScope != null &&
+                        animatedVisibilityScope != null &&
+                        boundsTransform != null &&
+                        uiState.titleDraft.isNotBlank()
+                    ) {
+                        with(sharedTransitionScope) {
+                            Modifier
+                                .sharedElement(
+                                    sharedContentState = rememberSharedContentState(key = "note-title-$noteId"),
+                                    animatedVisibilityScope = animatedVisibilityScope,
+                                    boundsTransform = boundsTransform
+                                )
+                                .skipToLookaheadSize()
+                        }
+                    } else {
+                        Modifier
+                    }
+
                     Box(modifier = Modifier.fillMaxWidth()) {
                         if (uiState.titleDraft.isEmpty()) {
                             Text(
                                 text = stringResource(R.string.editor_title_hint),
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
                             )
                         }
                         BasicTextField(
                             value = uiState.titleDraft,
                             onValueChange = { if (!isReadOnly) onTitleChange(it) },
                             readOnly = isReadOnly,
-                            textStyle = MaterialTheme.typography.headlineMedium.copy(
+                            textStyle = MaterialTheme.typography.headlineSmall.copy(
                                 color = MaterialTheme.colorScheme.onSurface
                             ),
                             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .then(titleSharedModifier)
                                 .testTag("editor_title_input")
                         )
                     }
                 }
 
-                // Text body OR Checklist editor
                 if (note.noteType == NoteType.TEXT) {
                     item(key = "body_field") {
                         Box(
@@ -303,7 +388,7 @@ fun EditorScreen(
                                 Text(
                                     text = stringResource(R.string.editor_content_hint),
                                     style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
                                 )
                             }
                             BasicTextField(
@@ -311,12 +396,12 @@ fun EditorScreen(
                                 onValueChange = { if (!isReadOnly) onContentChange(it) },
                                 readOnly = isReadOnly,
                                 textStyle = MaterialTheme.typography.bodyLarge.copy(
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.92f)
                                 ),
                                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(320.dp)
+                                    .height(340.dp)
                                     .testTag("editor_content_input")
                             )
                         }
@@ -335,7 +420,12 @@ fun EditorScreen(
                             onTextChange = { onUpdateItemText(item.id, it) },
                             onMoveUp = { onMoveItem(item.id, -1) },
                             onMoveDown = { onMoveItem(item.id, 1) },
-                            onDelete = { onDeleteItem(item.id) }
+                            onDelete = { onDeleteItem(item.id) },
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = PugillaresMotion.defaultEffects(),
+                                placementSpec = PugillaresMotion.defaultSpatialOffset(),
+                                fadeOutSpec = PugillaresMotion.fastEffects()
+                            )
                         )
                     }
 
@@ -344,21 +434,22 @@ fun EditorScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 4.dp),
+                                    .padding(vertical = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                Spacer(modifier = Modifier.width(20.dp))
                                 Icon(
                                     imageVector = Icons.Rounded.Add,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(start = 12.dp, end = 12.dp)
+                                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                                    modifier = Modifier.padding(horizontal = 12.dp)
                                 )
                                 Box(modifier = Modifier.weight(1f)) {
                                     if (uiState.newItemDraft.isEmpty()) {
                                         Text(
                                             text = stringResource(R.string.editor_add_checklist_item),
                                             style = MaterialTheme.typography.bodyLarge,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                                         )
                                     }
                                     BasicTextField(
@@ -399,20 +490,20 @@ fun EditorScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable(onClick = onToggleCheckedSection)
-                                        .padding(vertical = 8.dp),
+                                        .padding(vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
                                         imageVector = if (uiState.checkedExpanded) Icons.Rounded.ExpandLess
                                         else Icons.Rounded.ExpandMore,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = stringResource(R.string.section_checked_items, checkedItems.size),
                                         style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                                     )
                                 }
                             }
@@ -432,44 +523,37 @@ fun EditorScreen(
                                     onTextChange = { onUpdateItemText(item.id, it) },
                                     onMoveUp = {},
                                     onMoveDown = {},
-                                    onDelete = { onDeleteItem(item.id) }
+                                    onDelete = { onDeleteItem(item.id) },
+                                    modifier = Modifier.animateItem(
+                                        fadeInSpec = PugillaresMotion.defaultEffects(),
+                                        placementSpec = PugillaresMotion.defaultSpatialOffset(),
+                                        fadeOutSpec = PugillaresMotion.fastEffects()
+                                    )
                                 )
                             }
                         }
                     }
                 }
 
-                // Labels chips inside editor
                 if (note.labels.isNotEmpty()) {
                     item(key = "editor_labels") {
                         FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier.padding(top = 12.dp)
                         ) {
                             note.labels.forEach { label ->
                                 Surface(
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(8.dp),
                                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                                     modifier = Modifier.clickable(enabled = !isReadOnly) { showLabelSheet = true }
                                 ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Label,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = label.name,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
+                                    Text(
+                                        text = label.name,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
                                 }
                             }
                         }
@@ -477,55 +561,72 @@ fun EditorScreen(
                 }
             }
 
-            // Bottom expressive toolbar
-            Surface(
+            // Floating bottom toolbar enters slightly delayed so it never stretches with sharedBounds!
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.navigationBars),
-                color = bgColor,
-                tonalElevation = 2.dp
+                    .widthIn(max = 900.dp)
+                    .then(toolbarEnterModifier)
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 800.dp)
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    if (isReadOnly) {
-                        TextButton(
-                            onClick = onRestore,
-                            modifier = Modifier.testTag("editor_restore_button")
-                        ) {
-                            Icon(Icons.Outlined.RestoreFromTrash, contentDescription = null)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(stringResource(R.string.editor_restore))
+                if (isReadOnly) {
+                    GlassChromeSurface(shape = RoundedCornerShape(24.dp), elevation = 1.dp) {
+                        Row {
+                            TextButton(
+                                onClick = onRestore,
+                                modifier = Modifier.testTag("editor_restore_button")
+                            ) {
+                                Icon(Icons.Outlined.RestoreFromTrash, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(stringResource(R.string.editor_restore))
+                            }
+                            TextButton(
+                                onClick = onDeleteForever,
+                                modifier = Modifier.testTag("editor_delete_forever_button")
+                            ) {
+                                Icon(
+                                    Icons.Outlined.DeleteForever,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    stringResource(R.string.editor_delete_forever),
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
                         }
-                        TextButton(
-                            onClick = onDeleteForever,
-                            modifier = Modifier.testTag("editor_delete_forever_button")
-                        ) {
-                            Icon(
-                                Icons.Outlined.DeleteForever,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                stringResource(R.string.editor_delete_forever),
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        }
-                    } else {
+                    }
+                } else {
+                    GlassChromeSurface(
+                        shape = RoundedCornerShape(24.dp),
+                        elevation = 1.dp
+                    ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = onToggleNoteType,
+                                modifier = Modifier.testTag("editor_add_type_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.AddBox,
+                                    contentDescription = stringResource(R.string.editor_convert_checklist),
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                             IconButton(
                                 onClick = { showColorSheet = true },
                                 modifier = Modifier.testTag("editor_color_button")
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Palette,
-                                    contentDescription = stringResource(R.string.editor_color)
+                                    contentDescription = stringResource(R.string.editor_color),
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                             IconButton(
@@ -534,37 +635,67 @@ fun EditorScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Label,
-                                    contentDescription = stringResource(R.string.editor_labels)
-                                )
-                            }
-                            IconButton(
-                                onClick = onToggleNoteType,
-                                modifier = Modifier.testTag("editor_convert_type_button")
-                            ) {
-                                Icon(
-                                    imageVector = if (note.noteType == NoteType.TEXT) Icons.Outlined.CheckBox
-                                    else Icons.Outlined.Notes,
-                                    contentDescription = stringResource(
-                                        if (note.noteType == NoteType.TEXT) R.string.editor_convert_checklist
-                                        else R.string.editor_convert_text
-                                    )
+                                    contentDescription = stringResource(R.string.editor_labels),
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                         }
+                    }
 
-                        IconButton(
-                            onClick = onMoveToTrash,
-                            modifier = Modifier.testTag("editor_trash_button")
+                    Box {
+                        GlassChromeSurface(
+                            shape = CircleShape,
+                            elevation = 1.dp
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Delete,
-                                contentDescription = stringResource(R.string.editor_move_to_trash),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            IconButton(
+                                onClick = { showMoreMenu = true },
+                                modifier = Modifier.testTag("editor_more_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.MoreVert,
+                                    contentDescription = stringResource(R.string.editor_more),
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                        DropdownMenu(
+                            expanded = showMoreMenu,
+                            onDismissRequest = { showMoreMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.editor_duplicate)) },
+                                leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null) },
+                                onClick = {
+                                    showMoreMenu = false
+                                    onDuplicate()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.editor_move_to_trash)) },
+                                leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
+                                onClick = {
+                                    showMoreMenu = false
+                                    onMoveToTrash()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = "${stringResource(R.string.editor_saved_revision, note.localRevision)} • ${note.syncState.name}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                },
+                                enabled = false,
+                                onClick = {}
                             )
                         }
                     }
                 }
             }
+        }
         }
     }
 
@@ -572,7 +703,8 @@ fun EditorScreen(
         ColorPickerSheet(
             selectedColor = note.colorKey,
             onSelect = onSelectColor,
-            onDismiss = { showColorSheet = false }
+            onDismiss = { showColorSheet = false },
+            onOpenPalettePicker = onOpenPalettePicker
         )
     }
 
@@ -597,16 +729,39 @@ private fun EditableChecklistRow(
     onTextChange: (String) -> Unit,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     var localText by remember(item.id) { mutableStateOf(item.text) }
 
+    // Pure draw/layer-phase animations (zero layout recomposition on toggle!)
+    val textAlpha = animateFloatAsState(
+        targetValue = if (item.isChecked) 0.5f else 1f,
+        animationSpec = PugillaresMotion.defaultEffectsFloat,
+        label = "check_alpha"
+    )
+    val strikeProgress = animateFloatAsState(
+        targetValue = if (item.isChecked) 1f else 0f,
+        animationSpec = PugillaresMotion.defaultEffectsFloat,
+        label = "strike_progress"
+    )
+    val strikeColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .testTag("checklist_row_${item.id}"),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (!readOnly) {
+            Icon(
+                imageVector = Icons.Rounded.DragIndicator,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
+                modifier = Modifier.size(18.dp)
+            )
+        }
+
         Checkbox(
             checked = item.isChecked,
             enabled = !readOnly,
@@ -622,12 +777,25 @@ private fun EditableChecklistRow(
             },
             readOnly = readOnly,
             textStyle = MaterialTheme.typography.bodyLarge.copy(
-                color = if (item.isChecked) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                else MaterialTheme.colorScheme.onSurface,
-                textDecoration = if (item.isChecked) TextDecoration.LineThrough else TextDecoration.None
+                color = MaterialTheme.colorScheme.onSurface
             ),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            modifier = Modifier.weight(1f)
+            modifier = Modifier
+                .weight(1f)
+                .graphicsLayer { alpha = textAlpha.value }
+                .drawWithContent {
+                    drawContent()
+                    val p = strikeProgress.value
+                    if (p > 0.01f) {
+                        val y = size.height * 0.5f
+                        drawLine(
+                            color = strikeColor,
+                            start = Offset(0f, y),
+                            end = Offset(size.width * p, y),
+                            strokeWidth = 1.6.dp.toPx()
+                        )
+                    }
+                }
         )
 
         if (!readOnly && !item.isChecked) {
@@ -636,8 +804,8 @@ private fun EditableChecklistRow(
                     Icon(
                         imageVector = Icons.Rounded.ArrowUpward,
                         contentDescription = stringResource(R.string.editor_move_up),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                        modifier = Modifier.size(17.dp)
                     )
                 }
             }
@@ -646,8 +814,8 @@ private fun EditableChecklistRow(
                     Icon(
                         imageVector = Icons.Rounded.ArrowDownward,
                         contentDescription = stringResource(R.string.editor_move_down),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                        modifier = Modifier.size(17.dp)
                     )
                 }
             }
@@ -661,8 +829,8 @@ private fun EditableChecklistRow(
                 Icon(
                     imageVector = Icons.Rounded.Close,
                     contentDescription = stringResource(R.string.editor_remove_item),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp)
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                    modifier = Modifier.size(17.dp)
                 )
             }
         }

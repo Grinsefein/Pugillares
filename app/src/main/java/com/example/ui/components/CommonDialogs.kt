@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +29,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -42,6 +45,8 @@ import com.example.R
 import com.example.data.model.LabelItem
 import com.example.data.model.NoteColorKey
 import com.example.ui.theme.LocalIsDarkTheme
+import com.example.ui.theme.LocalPalettePreset
+import com.example.ui.theme.PugillaresMotion
 import com.example.ui.theme.palette
 
 @Composable
@@ -61,9 +66,11 @@ fun NoteColorKey.displayName(): String = when (this) {
 fun ColorPickerSheet(
     selectedColor: NoteColorKey?,
     onSelect: (NoteColorKey) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onOpenPalettePicker: (() -> Unit)? = null
 ) {
     val isDark = LocalIsDarkTheme.current
+    val preset = LocalPalettePreset.current
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
@@ -75,11 +82,28 @@ fun ColorPickerSheet(
                 .padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(
-                text = stringResource(R.string.editor_color),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = stringResource(R.string.editor_color),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (onOpenPalettePicker != null) {
+                    TextButton(
+                        onClick = {
+                            onDismiss()
+                            onOpenPalettePicker()
+                        },
+                        modifier = Modifier.testTag("open_palette_picker_from_colors")
+                    ) {
+                        Text(stringResource(R.string.palette_change_link))
+                    }
+                }
+            }
 
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -87,7 +111,7 @@ fun ColorPickerSheet(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 NoteColorKey.entries.forEach { colorKey ->
-                    val pal = colorKey.palette()
+                    val pal = colorKey.palette(preset)
                     val isSelected = selectedColor == colorKey
                     val fill = if (isDark) pal.darkBg else pal.swatchLight
                     val border = if (isSelected) MaterialTheme.colorScheme.primary
@@ -104,8 +128,19 @@ fun ColorPickerSheet(
                             }
                             .padding(vertical = 4.dp)
                     ) {
+                        val swatchScale = animateFloatAsState(
+                            targetValue = if (isSelected) 1.08f else 1f,
+                            animationSpec = PugillaresMotion.emphasizedSpatialFloat,
+                            label = "swatch_scale"
+                        )
                         Surface(
-                            modifier = Modifier.size(48.dp),
+                            modifier = Modifier
+                                .size(48.dp)
+                                .graphicsLayer {
+                                    val s = swatchScale.value
+                                    scaleX = s
+                                    scaleY = s
+                                },
                             shape = CircleShape,
                             color = fill,
                             border = BorderStroke(if (isSelected) 2.5.dp else 1.dp, border)

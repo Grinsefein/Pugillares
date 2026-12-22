@@ -8,6 +8,7 @@ import com.example.data.model.NoteColorKey
 import com.example.data.model.NoteFilter
 import com.example.data.model.NoteItem
 import com.example.data.model.NoteType
+import com.example.data.model.SortMode
 import com.example.data.model.SyncDashboardStats
 import com.example.data.model.ViewMode
 import com.example.data.prefs.SyncPreferences
@@ -18,7 +19,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -27,11 +27,15 @@ import kotlinx.coroutines.launch
 
 data class NotesUiState(
     val notes: List<NoteItem> = emptyList(),
+    val searchResults: List<NoteItem> = emptyList(),
     val trashedNotes: List<NoteItem> = emptyList(),
     val labels: List<LabelItem> = emptyList(),
     val searchQuery: String = "",
     val activeFilter: NoteFilter = NoteFilter.ALL,
     val selectedLabelId: String? = null,
+    val selectedColorFilter: NoteColorKey? = null,
+    val selectedTypeFilter: NoteType? = null,
+    val sortMode: SortMode = SortMode.MANUAL,
     val selectedNoteIds: Set<String> = emptySet(),
     val viewMode: ViewMode = ViewMode.GRID,
     val syncSettings: SyncSettings = SyncSettings(),
@@ -46,6 +50,13 @@ data class NotesUiState(
 
     val otherNotes: List<NoteItem>
         get() = notes.filterNot { it.isPinned }
+
+    val hasActiveSearchCriteria: Boolean
+        get() = searchQuery.isNotBlank() ||
+            selectedColorFilter != null ||
+            selectedTypeFilter != null ||
+            selectedLabelId != null ||
+            activeFilter == NoteFilter.PINNED
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -58,9 +69,10 @@ class NotesViewModel(
     private val _searchQuery = MutableStateFlow("")
     private val _activeFilter = MutableStateFlow(NoteFilter.ALL)
     private val _selectedLabelId = MutableStateFlow<String?>(null)
+    private val _selectedColorFilter = MutableStateFlow<NoteColorKey?>(null)
+    private val _selectedTypeFilter = MutableStateFlow<NoteType?>(null)
+    private val _sortMode = MutableStateFlow(SortMode.MANUAL)
     private val _selectedNoteIds = MutableStateFlow<Set<String>>(emptySet())
-
-    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
     private val ftsMatchIds = _searchQuery.flatMapLatest { query ->
         if (query.isBlank()) flowOf(null)
@@ -71,10 +83,19 @@ class NotesViewModel(
         _searchQuery,
         _activeFilter,
         _selectedLabelId,
-        _selectedNoteIds,
-        ftsMatchIds
-    ) { query, filter, labelId, selectedIds, matchedIds ->
-        FilterParams(query, filter, labelId, selectedIds, matchedIds)
+        combine(_selectedColorFilter, _selectedTypeFilter, _sortMode) { c, t, s -> Triple(c, t, s) },
+        combine(_selectedNoteIds, ftsMatchIds) { sel, fts -> sel to fts }
+    ) { query, filter, labelId, extra, selFts ->
+        FilterParams(
+            query = query,
+            filter = filter,
+            labelId = labelId,
+            colorFilter = extra.first,
+            typeFilter = extra.second,
+            sortMode = extra.third,
+            selectedIds = selFts.first,
+            matchedIds = selFts.second
+        )
     }
 
     private val dataGroup = combine(
@@ -92,7 +113,20 @@ class NotesViewModel(
         filterGroup,
         syncEngine.isSyncing
     ) { data, filter, isSyncing ->
-        val filtered = data.active.filter { note ->
+        val sortedAll = when (filter.sortMode) {
+            SortMode.MANUAL -> data.active
+            SortMode.UPDATED_DESC -> data.active.sortedWith(
+                compareByDescending<NoteItem> { it.isPinned }.thenByDescending { it.updatedAt }
+            )
+        }
+
+        // Main grid respects drawer label selection (keeps main grid ultra-clean!)
+        val mainGridNotes = sortedAll.filter { note ->
+            filter.labelId == null || note.labels.any { it.id == filter.labelId }
+        }
+
+        // Dedicated search view supports FTS text + type + pinned + label + color filtering
+        val searchFiltered = sortedAll.filter { note ->
             val matchesQuery = if (filter.query.isBlank()) {
                 true
             } else {
@@ -100,24 +134,24 @@ class NotesViewModel(
                 ids.contains(note.id) || fallbackMatches(note, filter.query)
             }
             val matchesLabel = filter.labelId == null || note.labels.any { it.id == filter.labelId }
-            val matchesFilter = when {
-                filter.labelId != null -> true
-                filter.filter == NoteFilter.ALL -> true
-                filter.filter == NoteFilter.PINNED -> note.isPinned
-                filter.filter == NoteFilter.CHECKLISTS -> note.noteType == NoteType.CHECKLIST
-                else -> true
-            }
-            matchesQuery && matchesLabel && matchesFilter
+            val matchesColor = filter.colorFilter == null || note.colorKey == filter.colorFilter
+            val matchesType = filter.typeFilter == null || note.noteType == filter.typeFilter
+            val matchesPinned = filter.filter != NoteFilter.PINNED || note.isPinned
+            matchesQuery && matchesLabel && matchesColor && matchesType && matchesPinned
         }
 
         NotesUiState(
-            notes = filtered,
+            notes = mainGridNotes,
+            searchResults = searchFiltered,
             trashedNotes = data.trashed,
             labels = data.labels,
             searchQuery = filter.query,
             activeFilter = filter.filter,
             selectedLabelId = filter.labelId,
-            selectedNoteIds = filter.selectedIds.filter { id -> filtered.any { it.id == id } }.toSet(),
+            selectedColorFilter = filter.colorFilter,
+            selectedTypeFilter = filter.typeFilter,
+            sortMode = filter.sortMode,
+            selectedNoteIds = filter.selectedIds.filter { id -> mainGridNotes.any { it.id == id } }.toSet(),
             viewMode = data.settings.viewMode,
             syncSettings = data.settings,
             syncStats = data.stats,
@@ -142,21 +176,57 @@ class NotesViewModel(
     }
 
     fun selectFilter(filter: NoteFilter) {
-        _selectedLabelId.value = null
         _activeFilter.value = filter
+        if (filter == NoteFilter.CHECKLISTS) {
+            _selectedTypeFilter.value = NoteType.CHECKLIST
+        } else if (filter == NoteFilter.ALL) {
+            _selectedTypeFilter.value = null
+            _selectedColorFilter.value = null
+            _selectedLabelId.value = null
+        }
+    }
+
+    fun selectTypeFilter(type: NoteType?) {
+        _selectedTypeFilter.value = type
+        if (type != null) _activeFilter.value = NoteFilter.ALL
+    }
+
+    fun selectColorFilter(colorKey: NoteColorKey?) {
+        _selectedColorFilter.value = colorKey
     }
 
     fun selectLabel(labelId: String?) {
         _selectedLabelId.value = labelId
-        if (labelId != null) {
-            _activeFilter.value = NoteFilter.ALL
-        }
+    }
+
+    fun clearSearchFilters() {
+        _searchQuery.value = ""
+        _activeFilter.value = NoteFilter.ALL
+        _selectedTypeFilter.value = null
+        _selectedColorFilter.value = null
+        _selectedLabelId.value = null
+    }
+
+    fun toggleSortMode() {
+        _sortMode.value = if (_sortMode.value == SortMode.MANUAL) SortMode.UPDATED_DESC else SortMode.MANUAL
     }
 
     fun toggleViewMode() {
         val next = if (uiState.value.viewMode == ViewMode.GRID) ViewMode.LIST else ViewMode.GRID
         viewModelScope.launch {
             preferences.updateViewMode(next)
+        }
+    }
+
+    fun setPalettePreset(preset: com.example.data.model.NotePalettePreset) {
+        viewModelScope.launch {
+            preferences.updatePalettePreset(preset)
+        }
+    }
+
+    fun setGlassmorphismEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferences.updateGlassmorphismEnabled(enabled)
         }
     }
 
@@ -260,6 +330,9 @@ class NotesViewModel(
         val query: String,
         val filter: NoteFilter,
         val labelId: String?,
+        val colorFilter: NoteColorKey?,
+        val typeFilter: NoteType?,
+        val sortMode: SortMode,
         val selectedIds: Set<String>,
         val matchedIds: Set<String>?
     )

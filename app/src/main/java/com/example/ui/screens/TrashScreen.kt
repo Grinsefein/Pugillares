@@ -1,7 +1,10 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +55,8 @@ import com.example.R
 import com.example.data.model.NoteItem
 import com.example.data.model.NoteType
 import com.example.ui.theme.LocalIsDarkTheme
+import com.example.ui.theme.LocalPalettePreset
+import com.example.ui.theme.PugillaresMotion
 import com.example.ui.theme.palette
 import kotlin.math.max
 
@@ -127,58 +132,67 @@ fun TrashScreen(
             )
         }
 
-        if (trashedNotes.isEmpty()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .padding(horizontal = 32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(28.dp),
-                    color = MaterialTheme.colorScheme.background,
-                    modifier = Modifier.size(width = 220.dp, height = 165.dp)
+        AnimatedContent(
+            targetState = trashedNotes.isEmpty(),
+            transitionSpec = {
+                fadeIn(PugillaresMotion.fastEffectsFloat) togetherWith
+                    fadeOut(PugillaresMotion.fastEffectsFloat)
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            label = "trash_empty_switch"
+        ) { empty ->
+            if (empty) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.img_empty_trash_1797971472972),
+                    Icon(
+                        imageVector = Icons.Outlined.DeleteForever,
                         contentDescription = stringResource(R.string.cd_empty_trash),
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                        modifier = Modifier.size(88.dp)
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        text = stringResource(R.string.trash_empty_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.trash_empty_subtitle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                        textAlign = TextAlign.Center
                     )
                 }
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = stringResource(R.string.trash_empty_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = stringResource(R.string.trash_empty_subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 720.dp)
-                    .weight(1f),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(trashedNotes, key = { it.id }) { note ->
-                    TrashedNoteCard(
-                        note = note,
-                        onOpen = { onOpenNote(note.id) },
-                        onRestore = { onRestoreNote(note.id) },
-                        onDeleteForever = { onDeleteForever(note.id) }
-                    )
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 720.dp),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(trashedNotes, key = { it.id }) { note ->
+                        TrashedNoteCard(
+                            note = note,
+                            onOpen = { onOpenNote(note.id) },
+                            onRestore = { onRestoreNote(note.id) },
+                            onDeleteForever = { onDeleteForever(note.id) },
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = PugillaresMotion.fastEffectsFloat,
+                                placementSpec = PugillaresMotion.defaultSpatialOffset,
+                                fadeOutSpec = PugillaresMotion.fastEffectsFloat
+                            )
+                        )
+                    }
                 }
             }
         }
@@ -217,10 +231,12 @@ private fun TrashedNoteCard(
     note: NoteItem,
     onOpen: () -> Unit,
     onRestore: () -> Unit,
-    onDeleteForever: () -> Unit
+    onDeleteForever: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val isDark = LocalIsDarkTheme.current
-    val pal = note.colorKey.palette()
+    val preset = LocalPalettePreset.current
+    val pal = note.colorKey.palette(preset)
     val daysElapsed = ((System.currentTimeMillis() - (note.trashedAt ?: 0L)) / 86_400_000L).toInt()
     val daysLeft = max(0, 7 - daysElapsed)
     val preview = when (note.noteType) {
@@ -229,10 +245,10 @@ private fun TrashedNoteCard(
     }
 
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(12.dp),
         color = if (isDark) pal.darkBg else pal.lightBg,
         border = BorderStroke(1.dp, if (isDark) pal.darkBorder else pal.lightBorder),
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onOpen)
     ) {

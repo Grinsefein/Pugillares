@@ -1,98 +1,72 @@
 package com.example.ui.theme
 
+import android.os.Build
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-
-private val LightColorScheme = lightColorScheme(
-    primary = TerracottaPrimary,
-    onPrimary = TerracottaOnPrimary,
-    primaryContainer = TerracottaContainer,
-    onPrimaryContainer = TerracottaOnContainer,
-    secondary = BeeswaxSecondary,
-    onSecondary = BeeswaxOnSecondary,
-    secondaryContainer = BeeswaxContainer,
-    onSecondaryContainer = BeeswaxOnContainer,
-    tertiary = SageTertiary,
-    onTertiary = SageOnTertiary,
-    tertiaryContainer = SageContainer,
-    onTertiaryContainer = SageOnContainer,
-    background = ParchmentBackground,
-    onBackground = InkPrimary,
-    surface = ParchmentBackground,
-    onSurface = InkPrimary,
-    surfaceVariant = ParchmentSurfaceHigh,
-    onSurfaceVariant = InkSecondary,
-    surfaceContainerLowest = ParchmentCard,
-    surfaceContainerLow = ParchmentSurface,
-    surfaceContainer = ParchmentSurface,
-    surfaceContainerHigh = ParchmentSurfaceHigh,
-    surfaceContainerHighest = ColorMixHelper.surfaceHighestLight,
-    outline = OutlineWarm,
-    outlineVariant = OutlineSubtle,
-    error = ErrorClay,
-    errorContainer = ErrorContainerLight
-)
-
-private val DarkColorScheme = darkColorScheme(
-    primary = TerracottaDarkPrimary,
-    onPrimary = TerracottaDarkOnPrimary,
-    primaryContainer = TerracottaDarkContainer,
-    onPrimaryContainer = TerracottaDarkOnContainer,
-    secondary = BeeswaxDarkSecondary,
-    onSecondary = BeeswaxDarkOnSecondary,
-    secondaryContainer = BeeswaxDarkContainer,
-    onSecondaryContainer = BeeswaxDarkOnContainer,
-    tertiary = SageDarkTertiary,
-    onTertiary = SageDarkOnTertiary,
-    tertiaryContainer = SageDarkContainer,
-    onTertiaryContainer = SageDarkOnContainer,
-    background = SlateWaxBackground,
-    onBackground = IvoryInk,
-    surface = SlateWaxBackground,
-    onSurface = IvoryInk,
-    surfaceVariant = SlateWaxSurfaceHigh,
-    onSurfaceVariant = IvoryInkSecondary,
-    surfaceContainerLowest = SlateWaxCard,
-    surfaceContainerLow = SlateWaxSurface,
-    surfaceContainer = SlateWaxSurface,
-    surfaceContainerHigh = SlateWaxSurfaceHigh,
-    surfaceContainerHighest = ColorMixHelper.surfaceHighestDark,
-    outline = OutlineDark,
-    outlineVariant = OutlineDarkSubtle
-)
-
-private object ColorMixHelper {
-    val surfaceHighestLight = androidx.compose.ui.graphics.Color(0xFFE6DAC6)
-    val surfaceHighestDark = androidx.compose.ui.graphics.Color(0xFF362F26)
-}
+import com.example.data.model.NotePalettePreset
 
 val PugillaresShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(18.dp),
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(16.dp),
     large = RoundedCornerShape(24.dp),
     extraLarge = RoundedCornerShape(28.dp)
 )
 
 val LocalIsDarkTheme = staticCompositionLocalOf { false }
+val LocalPalettePreset = staticCompositionLocalOf { NotePalettePreset.CLASSIC }
+val LocalGlassEnabled = staticCompositionLocalOf { true }
+val LocalGlassTokens = staticCompositionLocalOf { NotePalettePreset.CLASSIC.themeDefinition().glass }
 
 @Composable
 fun PugillaresTheme(
+    palettePreset: NotePalettePreset = NotePalettePreset.CLASSIC,
+    glassEnabled: Boolean = true,
     darkTheme: Boolean = isSystemInDarkTheme(),
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
-    CompositionLocalProvider(LocalIsDarkTheme provides darkTheme) {
+    val context = LocalContext.current
+    val definition = palettePreset.themeDefinition()
+    val rawScheme = when {
+        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        }
+        darkTheme -> definition.darkScheme
+        else -> definition.lightScheme
+    }
+
+    // Smooth non-overshooting transitions on key structural colors when switching presets
+    val bg = animateColorAsState(rawScheme.background, PugillaresMotion.defaultEffectsSpec, label = "theme_bg").value
+    val primary = animateColorAsState(rawScheme.primary, PugillaresMotion.defaultEffectsSpec, label = "theme_primary").value
+    val primaryContainer = animateColorAsState(rawScheme.primaryContainer, PugillaresMotion.defaultEffectsSpec, label = "theme_primary_c").value
+
+    val animatedScheme: ColorScheme = rawScheme.copy(
+        background = bg,
+        surface = bg,
+        primary = primary,
+        primaryContainer = primaryContainer
+    )
+
+    CompositionLocalProvider(
+        LocalIsDarkTheme provides darkTheme,
+        LocalPalettePreset provides palettePreset,
+        LocalGlassEnabled provides glassEnabled,
+        LocalGlassTokens provides definition.glass
+    ) {
         MaterialTheme(
-            colorScheme = colorScheme,
+            colorScheme = animatedScheme,
             typography = PugillaresTypography,
             shapes = PugillaresShapes,
             content = content

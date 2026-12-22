@@ -53,3 +53,21 @@ enum class NoteFilter {
     PINNED,
     CHECKLISTS
 }
+
+enum class SortMode {
+    MANUAL,
+    UPDATED_DESC
+}
+
+enum class NotePalettePreset(val key: String) {
+    CLASSIC("classic"),
+    BOTANICAL("botanical"),
+    WARM_PAPER("warm_paper"),
+    COASTAL("coastal"),
+    MONO("mono");
+
+    companion object {
+        fun fromKey(key: String?): NotePalettePreset =
+            entries.firstOrNull { it.key.equals(key, ignoreCase = true) } ?: CLASSIC
+    }
+}

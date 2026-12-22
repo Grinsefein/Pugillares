@@ -645,55 +645,69 @@ class NotesRepository(
     }
 
     suspend fun insertDemoNotes() {
-        val ideeLabel = createLabel("Ideen")
         val einkaufLabel = createLabel("Einkauf")
+        val reisenLabel = createLabel("Reisen")
         val projektLabel = createLabel("Projekt")
 
         val note1 = createNote(
             type = NoteType.CHECKLIST,
-            title = "Wochenmarkt & Einkauf",
-            colorKey = NoteColorKey.SAGE,
+            title = "Einkaufsliste",
+            colorKey = NoteColorKey.TERRACOTTA,
             isPinned = true
         )
+        addChecklistItem(note1, "Tomaten")
+        addChecklistItem(note1, "Knoblauch")
         addChecklistItem(note1, "Frische Milch (1,5 L)")
-        addChecklistItem(note1, "Sauerteigbrot vom Bäcker")
-        addChecklistItem(note1, "Olivenöl & Rosmarin")
-        val checkedTomatoes = addChecklistItem(note1, "Strauchtomaten")
-        setChecklistItemChecked(checkedTomatoes, true)
+        addChecklistItem(note1, "Große Zwiebel")
+        addChecklistItem(note1, "Kartoffeln")
+        addChecklistItem(note1, "Sauerteigbrot")
+        val checkedParsley = addChecklistItem(note1, "Petersilie")
+        setChecklistItemChecked(checkedParsley, true)
         einkaufLabel?.let { toggleNoteLabel(note1, it) }
 
         val note2 = createNote(
             type = NoteType.TEXT,
-            title = "Willkommen bei Pugillares",
-            content = "Deine digitale Wachstafel arbeitet 100 % offline-first.\n\n" +
-                "• Jede Änderung erhöht localRevision – kein verlorener Text beim Sync.\n" +
-                "• Papierkorb (trashedAt) und Tombstone (deletedAt) sind sauber getrennt.\n" +
-                "• Tippe in der Suche auf „Milch“ — auch Checklisten werden über FTS durchsucht.",
-            colorKey = NoteColorKey.HONEY,
+            title = "",
+            content = "Denk daran, Sarahs Pflanzen zu gießen und die Katze zu füttern, während sie nächste Woche weg sind.",
+            colorKey = NoteColorKey.SAGE,
             isPinned = true
         )
-        projektLabel?.let { toggleNoteLabel(note2, it) }
 
         val note3 = createNote(
-            type = NoteType.CHECKLIST,
-            title = "Self-Hosted Sync Checkliste",
-            colorKey = NoteColorKey.SLATE,
+            type = NoteType.TEXT,
+            title = "Auto-Infos",
+            content = "2018 Civic – letzte Wartung\n08.08.25\n\n2020 Golf – letzte Wartung\n09.07.23",
+            colorKey = NoteColorKey.PARCHMENT,
             isPinned = false
         )
-        addChecklistItem(note3, "Ktor + Postgres 18/19 Container starten")
-        addChecklistItem(note3, "POST /sync mit serverVersion-Cursor testen")
-        addChecklistItem(note3, "Server-URL in Sync & Server hinterlegen")
-        projektLabel?.let { toggleNoteLabel(note3, it) }
 
         val note4 = createNote(
             type = NoteType.TEXT,
-            title = "Buchidee: Stille Werkzeuge",
-            content = "Warum ruhige, fokussierte Software länger lebt als überladene Cloud-Suiten.\n" +
-                "Kapitel 1: Die Tugend der Wachstafel — schreiben, ordnen, weiterziehen.",
-            colorKey = NoteColorKey.TERRACOTTA,
+            title = "Arzttermin vorbereiten",
+            content = "Ziel: Wiederkehrende Knieschmerzen und Blutwerte besprechen.\n\nFragen:\n• Beste Übungen für Mobilität?\n• Einfluss der Ernährung?\n• Blutdruck prüfen lassen",
+            colorKey = NoteColorKey.SAND,
             isPinned = false
         )
-        ideeLabel?.let { toggleNoteLabel(note4, it) }
+
+        val note5 = createNote(
+            type = NoteType.TEXT,
+            title = "Japan-Reise",
+            content = "Nach Asakusa weiter mit dem Zug nach Harajuku. Der Kontrast zwischen Tempelruhe und Takeshita Street war unglaublich.",
+            colorKey = NoteColorKey.SLATE,
+            isPinned = false
+        )
+        reisenLabel?.let { toggleNoteLabel(note5, it) }
+
+        val note6 = createNote(
+            type = NoteType.CHECKLIST,
+            title = "Self-Hosted Sync Setup",
+            colorKey = NoteColorKey.LAVENDER,
+            isPinned = false
+        )
+        addChecklistItem(note6, "Ktor + Postgres starten")
+        addChecklistItem(note6, "POST /sync Cursor prüfen")
+        addChecklistItem(note6, "Server-URL hinterlegen")
+        projektLabel?.let { toggleNoteLabel(note6, it) }
     }
 
     // ----- Mapping & FTS Helper -----
