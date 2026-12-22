@@ -1,0 +1,142 @@
+<resources>
+    <string name="app_name">Pugillares</string>
+
+    <!-- Navigation & Sections -->
+    <string name="nav_notes">Notizen</string>
+    <string name="nav_labels">Labels</string>
+    <string name="nav_trash">Papierkorb</string>
+    <string name="nav_sync">Sync &amp; Server</string>
+    <string name="section_pinned">Angepinnt</string>
+    <string name="section_others">Weitere Notizen</string>
+    <string name="section_checked_items">Erledigte Einträge (%1$d)</string>
+
+    <!-- Search & Filters -->
+    <string name="search_placeholder">Notizen &amp; Checklisten durchsuchen…</string>
+    <string name="search_clear">Suche leeren</string>
+    <string name="filter_all">Alle</string>
+    <string name="filter_pinned">Angepinnt</string>
+    <string name="filter_checklists">Checklisten</string>
+    <string name="view_toggle_list">Listenansicht</string>
+    <string name="view_toggle_grid">Rasteransicht</string>
+
+    <!-- Creation & FAB -->
+    <string name="fab_new">Neu</string>
+    <string name="fab_new_note">Text-Notiz</string>
+    <string name="fab_new_checklist">Checkliste</string>
+    <string name="fab_close">Menü schließen</string>
+
+    <!-- Editor -->
+    <string name="editor_title_hint">Titel</string>
+    <string name="editor_content_hint">Gedanken festhalten…</string>
+    <string name="editor_add_checklist_item">Eintrag hinzufügen</string>
+    <string name="editor_pin">Anpinnen</string>
+    <string name="editor_unpin">Lösen</string>
+    <string name="editor_color">Farbe</string>
+    <string name="editor_labels">Labels</string>
+    <string name="editor_convert_checklist">In Checkliste umwandeln</string>
+    <string name="editor_convert_text">In Text umwandeln</string>
+    <string name="editor_duplicate">Duplizieren</string>
+    <string name="editor_move_to_trash">In Papierkorb</string>
+    <string name="editor_restore">Wiederherstellen</string>
+    <string name="editor_delete_forever">Endgültig löschen</string>
+    <string name="editor_move_up">Nach oben verschieben</string>
+    <string name="editor_move_down">Nach unten verschieben</string>
+    <string name="editor_remove_item">Eintrag entfernen</string>
+    <string name="editor_trashed_banner">Diese Notiz liegt im Papierkorb. Bearbeiten ist deaktiviert.</string>
+    <string name="editor_saved_revision">Rev. %1$d</string>
+    <string name="editor_back">Zurück</string>
+    <string name="editor_more">Weitere Aktionen</string>
+
+    <!-- Colors -->
+    <string name="color_parchment">Pergament</string>
+    <string name="color_honey">Honigwachs</string>
+    <string name="color_terracotta">Terrakotta</string>
+    <string name="color_sage">Salbeiblatt</string>
+    <string name="color_slate">Schieferblau</string>
+    <string name="color_lavender">Lavendel</string>
+    <string name="color_sand">Sandstein</string>
+    <string name="color_rose">Rosenholz</string>
+
+    <!-- Selection Mode -->
+    <string name="selection_count">%1$d ausgewählt</string>
+    <string name="selection_clear">Auswahl aufheben</string>
+    <string name="selection_trash">In Papierkorb verschieben</string>
+
+    <!-- Labels -->
+    <string name="labels_title">Labels verwalten</string>
+    <string name="labels_new_hint">Neues Label erstellen…</string>
+    <string name="labels_add">Erstellen</string>
+    <string name="labels_rename">Umbenennen</string>
+    <string name="labels_delete">Löschen</string>
+    <string name="labels_empty">Noch keine Labels vorhanden. Erstelle dein erstes Label oben.</string>
+    <string name="labels_dialog_title">Labels zuweisen</string>
+    <string name="labels_rename_title">Label umbenennen</string>
+    <string name="dialog_cancel">Abbrechen</string>
+    <string name="dialog_save">Speichern</string>
+    <string name="dialog_confirm">Bestätigen</string>
+
+    <!-- Trash -->
+    <string name="trash_title">Papierkorb</string>
+    <string name="trash_info">Notizen im Papierkorb bleiben 7 Tage wiederherstellbar. Endgültiges Löschen erzeugt einen Sync-Tombstone.</string>
+    <string name="trash_empty_action">Leeren</string>
+    <string name="trash_empty_confirm_title">Papierkorb leeren?</string>
+    <string name="trash_empty_confirm_body">Alle Notizen im Papierkorb werden endgültig gelöscht und als Tombstone für den Sync vorgemerkt.</string>
+    <string name="trash_empty_title">Der Papierkorb ist leer</string>
+    <string name="trash_empty_subtitle">Gelöschte Notizen erscheinen hier, bevor sie endgültig entfernt werden.</string>
+    <string name="trash_days_left">Noch %1$d Tage</string>
+    <string name="trash_deleted_today">Heute gelöscht</string>
+
+    <!-- Empty States -->
+    <string name="empty_notes_title">Deine Wachstafel ist bereit</string>
+    <string name="empty_notes_subtitle">Tippe unten auf „Neu“, um eine Text-Notiz oder Checkliste festzuhalten.</string>
+    <string name="empty_search_title">Keine Treffer gefunden</string>
+    <string name="empty_search_subtitle">Versuche einen anderen Suchbegriff — Checklisten-Einträge werden mit durchsucht.</string>
+    <string name="empty_label_title">Noch keine Notizen mit diesem Label</string>
+    <string name="empty_label_subtitle">Weise einer Notiz dieses Label zu, um sie hier gesammelt zu sehen.</string>
+
+    <!-- Snackbars -->
+    <string name="snackbar_moved_to_trash">In Papierkorb verschoben</string>
+    <string name="snackbar_notes_trashed">%1$d Notizen in Papierkorb verschoben</string>
+    <string name="snackbar_restored">Notiz wiederhergestellt</string>
+    <string name="snackbar_deleted_forever">Endgültig gelöscht (Tombstone gesetzt)</string>
+    <string name="snackbar_undo">Rückgängig</string>
+    <string name="snackbar_label_deleted">Label entfernt</string>
+
+    <!-- Sync Status & Settings -->
+    <string name="sync_title">Sync &amp; Server</string>
+    <string name="sync_status_synced">Aktuell</string>
+    <string name="sync_status_pending">%1$d ausstehend</string>
+    <string name="sync_status_syncing">Synchronisiere…</string>
+    <string name="sync_status_offline">Offline-Modus</string>
+    <string name="sync_status_error">Sync-Fehler</string>
+    <string name="sync_card_cursor">serverVersion-Cursor</string>
+    <string name="sync_card_pending">Offene Mutationen</string>
+    <string name="sync_card_tombstones">Aktive Tombstones</string>
+    <string name="sync_card_last_sync">Letzter Sync</string>
+    <string name="sync_never">Noch nie</string>
+    <string name="sync_server_section">Self-Hosted Backend (POST /sync)</string>
+    <string name="sync_server_url_label">Server-Basis-URL</string>
+    <string name="sync_server_url_hint">https://notes.deinedomain.tld/</string>
+    <string name="sync_token_label">Bearer-Token (optional)</string>
+    <string name="sync_token_hint">Leer lassen, falls kein Token nötig ist</string>
+    <string name="sync_auto_label">Auto-Sync im Hintergrund (WorkManager)</string>
+    <string name="sync_auto_subtitle">Lädt ausstehende Änderungen automatisch bei bestehender Verbindung hoch</string>
+    <string name="sync_save_settings">Einstellungen speichern</string>
+    <string name="sync_now">Jetzt synchronisieren</string>
+    <string name="sync_test_health">Verbindung testen (/health)</string>
+    <string name="sync_protocol_title">Sync-Garantien &amp; API-Vertrag</string>
+    <string name="sync_demo_title">Beispieldaten</string>
+    <string name="sync_demo_restore">4 Demo-Notizen einfügen</string>
+    <string name="sync_settings_saved">Sync-Einstellungen gespeichert</string>
+    <string name="sync_no_url_message">Offline-Modus aktiv: Es ist noch keine Server-URL hinterlegt.</string>
+    <string name="sync_health_ok">Server erreichbar (HTTP 200 • Protokoll v%1$d)</string>
+    <string name="sync_success_message">Sync abgeschlossen • Neuer Cursor: v%1$d</string>
+
+    <!-- Misc -->
+    <string name="open_menu">Menü öffnen</string>
+    <string name="cd_empty_notes">Illustration einer offenen Wachstafel mit Griffel</string>
+    <string name="cd_empty_trash">Illustration einer leeren Keramikschale</string>
+    <string name="cd_pinned_note">Angepinnte Notiz</string>
+    <string name="cd_pending_sync">Änderung wartet auf Synchronisierung</string>
+    <string name="cd_checklist_more">+%1$d weitere Einträge</string>
+</resources>

@@ -1,0 +1,6 @@
+{
+  "name": "Pugillares",
+  "description": "Offline-First Notiz- und Checklisten-App im warmen Wachstafel-Design mit FTS-Suche und Sync-Queue für dein Self-Hosted-Backend.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
