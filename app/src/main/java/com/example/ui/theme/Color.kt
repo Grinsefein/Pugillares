@@ -15,26 +15,10 @@ data class NotePigmentPalette(
     val swatchLight: Color
 )
 
-/**
- * Neutral frosted-glass tokens calibrated per palette so floating chrome stays calm,
- * high-contrast, and never creates muddy color bleeding over pastel note cards underneath.
- */
-data class GlassTokens(
-    val lightFill: Color,
-    val lightSolidFill: Color,
-    val lightRimTop: Color,
-    val lightRimBottom: Color,
-    val darkFill: Color,
-    val darkSolidFill: Color,
-    val darkRimTop: Color,
-    val darkRimBottom: Color
-)
-
 data class CuratedPaletteTheme(
     val preset: NotePalettePreset,
     val lightScheme: ColorScheme,
     val darkScheme: ColorScheme,
-    val glass: GlassTokens,
     val previewSwatchesLight: List<Color>,
     val previewSwatchesDark: List<Color>,
     private val pigments: Map<NoteColorKey, NotePigmentPalette>
@@ -115,16 +99,6 @@ private val ClassicPalette = CuratedPaletteTheme(
         outline = Color(0xFF444746),
         outlineVariant = Color(0xFF2F3133)
     ),
-    glass = GlassTokens(
-        lightFill = Color(0xD9FFFFFF),
-        lightSolidFill = Color(0xFFFFFFFF),
-        lightRimTop = Color(0xCCFFFFFF),
-        lightRimBottom = Color(0x55C5CDD8),
-        darkFill = Color(0xCC1E2024),
-        darkSolidFill = Color(0xFF1E2024),
-        darkRimTop = Color(0x30FFFFFF),
-        darkRimBottom = Color(0x0DFFFFFF)
-    ),
     previewSwatchesLight = listOf(Color(0xFFFBF2D5), Color(0xFFD0E7DF), Color(0xFFCAE0EE), Color(0xFFF5D4D0)),
     previewSwatchesDark = listOf(Color(0xFF3E3824), Color(0xFF203832), Color(0xFF1F354A), Color(0xFF452A2C)),
     pigments = mapOf(
@@ -196,16 +170,6 @@ private val BotanicalPalette = CuratedPaletteTheme(
         surfaceContainerHighest = Color(0xFF384039),
         outline = Color(0xFF424B43),
         outlineVariant = Color(0xFF2B322C)
-    ),
-    glass = GlassTokens(
-        lightFill = Color(0xDCF7FAF6),
-        lightSolidFill = Color(0xFFFBFCFA),
-        lightRimTop = Color(0xCCFFFFFF),
-        lightRimBottom = Color(0x55B8C6B8),
-        darkFill = Color(0xCC19201A),
-        darkSolidFill = Color(0xFF19201A),
-        darkRimTop = Color(0x2AEBF5EB),
-        darkRimBottom = Color(0x0DFFFFFF)
     ),
     previewSwatchesLight = listOf(Color(0xFFCFE3D1), Color(0xFFEFE9C9), Color(0xFFC9DCE0), Color(0xFFE6CDB5)),
     previewSwatchesDark = listOf(Color(0xFF213627), Color(0xFF363320), Color(0xFF1F3238), Color(0xFF3D2E22)),
@@ -279,16 +243,6 @@ private val WarmPaperPalette = CuratedPaletteTheme(
         outline = Color(0xFF4E4740),
         outlineVariant = Color(0xFF332E29)
     ),
-    glass = GlassTokens(
-        lightFill = Color(0xDCFFFBF5),
-        lightSolidFill = Color(0xFFFFFDF9),
-        lightRimTop = Color(0xD6FFFFFF),
-        lightRimBottom = Color(0x55CFC2B3),
-        darkFill = Color(0xCC211D19),
-        darkSolidFill = Color(0xFF211D19),
-        darkRimTop = Color(0x2EFFF5E8),
-        darkRimBottom = Color(0x0DFFFFFF)
-    ),
     previewSwatchesLight = listOf(Color(0xFFF4E7C9), Color(0xFFECCAB6), Color(0xFFD8E0CF), Color(0xFFF0D5D2)),
     previewSwatchesDark = listOf(Color(0xFF3D3422), Color(0xFF442C22), Color(0xFF283226), Color(0xFF422B2B)),
     pigments = mapOf(
@@ -361,16 +315,6 @@ private val CoastalPalette = CuratedPaletteTheme(
         outline = Color(0xFF3F4B55),
         outlineVariant = Color(0xFF29323A)
     ),
-    glass = GlassTokens(
-        lightFill = Color(0xDCF6FAFC),
-        lightSolidFill = Color(0xFFFBFEFF),
-        lightRimTop = Color(0xD1FFFFFF),
-        lightRimBottom = Color(0x55B3C4D1),
-        darkFill = Color(0xCC182026),
-        darkSolidFill = Color(0xFF182026),
-        darkRimTop = Color(0x2EE6F2FA),
-        darkRimBottom = Color(0x0DFFFFFF)
-    ),
     previewSwatchesLight = listOf(Color(0xFFC6DAE8), Color(0xFFCBE0DA), Color(0xFFD5D4E8), Color(0xFFF0EAD9)),
     previewSwatchesDark = listOf(Color(0xFF1C3344), Color(0xFF1D3532), Color(0xFF292A40), Color(0xFF343128)),
     pigments = mapOf(
@@ -442,16 +386,6 @@ private val MonoPalette = CuratedPaletteTheme(
         surfaceContainerHighest = Color(0xFF393C42),
         outline = Color(0xFF45484F),
         outlineVariant = Color(0xFF2C2E33)
-    ),
-    glass = GlassTokens(
-        lightFill = Color(0xDFFFFFFF),
-        lightSolidFill = Color(0xFFFFFFFF),
-        lightRimTop = Color(0xDCFFFFFF),
-        lightRimBottom = Color(0x55C0C2C8),
-        darkFill = Color(0xCC1C1D21),
-        darkSolidFill = Color(0xFF1C1D21),
-        darkRimTop = Color(0x2EFFFFFF),
-        darkRimBottom = Color(0x0DFFFFFF)
     ),
     previewSwatchesLight = listOf(Color(0xFFFFFFFF), Color(0xFFF1EFEA), Color(0xFFE4E8EC), Color(0xFFE5E8E4)),
     previewSwatchesDark = listOf(Color(0xFF191A1D), Color(0xFF272623), Color(0xFF21262B), Color(0xFF222723)),

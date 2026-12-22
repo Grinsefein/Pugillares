@@ -12,6 +12,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -92,13 +93,13 @@ import com.example.data.model.NoteColorKey
 import com.example.data.model.NoteType
 import com.example.ui.components.ColorPickerSheet
 import com.example.ui.components.ExpressiveLoadingIndicator
-import com.example.ui.components.GlassChromeSurface
 import com.example.ui.components.LabelAssignSheet
 import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.LocalPalettePreset
 import com.example.ui.theme.PugillaresMotion
 import com.example.ui.theme.palette
 import com.example.ui.viewmodel.EditorUiState
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalSharedTransitionApi::class)
 @Composable
@@ -232,9 +233,12 @@ fun EditorScreen(
             Spacer(modifier = Modifier.weight(1f))
 
             if (note != null && !isReadOnly) {
-                GlassChromeSurface(
+                Surface(
                     shape = RoundedCornerShape(24.dp),
-                    elevation = 1.dp,
+                    color = if (isDark) MaterialTheme.colorScheme.surfaceContainer
+                    else MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    shadowElevation = if (isDark) 0.dp else 1.dp,
                     modifier = Modifier.padding(end = 4.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -309,17 +313,25 @@ fun EditorScreen(
         }
 
         if (note == null) {
+            // Only show a loading indicator if loading genuinely takes longer than 400ms.
+            var showDelayedLoader by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                delay(400L)
+                showDelayedLoader = true
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
                 contentAlignment = Alignment.Center
             ) {
-                ExpressiveLoadingIndicator(
-                    size = 56.dp,
-                    indicatorColor = MaterialTheme.colorScheme.primary,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
-                )
+                if (showDelayedLoader) {
+                    ExpressiveLoadingIndicator(
+                        size = 56.dp,
+                        indicatorColor = MaterialTheme.colorScheme.primary,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer
+                    )
+                }
             }
         } else {
             val uncheckedItems = note.checklistItems.filterNot { it.isChecked }
@@ -573,7 +585,13 @@ fun EditorScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 if (isReadOnly) {
-                    GlassChromeSurface(shape = RoundedCornerShape(24.dp), elevation = 1.dp) {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = if (isDark) MaterialTheme.colorScheme.surfaceContainer
+                        else MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        shadowElevation = if (isDark) 0.dp else 1.dp
+                    ) {
                         Row {
                             TextButton(
                                 onClick = onRestore,
@@ -602,9 +620,12 @@ fun EditorScreen(
                         }
                     }
                 } else {
-                    GlassChromeSurface(
+                    Surface(
                         shape = RoundedCornerShape(24.dp),
-                        elevation = 1.dp
+                        color = if (isDark) MaterialTheme.colorScheme.surfaceContainer
+                        else MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        shadowElevation = if (isDark) 0.dp else 1.dp
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(
@@ -644,9 +665,12 @@ fun EditorScreen(
                     }
 
                     Box {
-                        GlassChromeSurface(
+                        Surface(
                             shape = CircleShape,
-                            elevation = 1.dp
+                            color = if (isDark) MaterialTheme.colorScheme.surfaceContainer
+                            else MaterialTheme.colorScheme.surfaceContainerLowest,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            shadowElevation = if (isDark) 0.dp else 1.dp
                         ) {
                             IconButton(
                                 onClick = { showMoreMenu = true },

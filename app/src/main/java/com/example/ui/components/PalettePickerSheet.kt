@@ -25,7 +25,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -67,9 +66,7 @@ fun NotePalettePreset.subtitle(): String = when (this) {
 @Composable
 fun PalettePickerSheet(
     selectedPreset: NotePalettePreset,
-    glassEnabled: Boolean,
     onSelectPreset: (NotePalettePreset) -> Unit,
-    onToggleGlass: (Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
     val isDark = LocalIsDarkTheme.current
@@ -92,8 +89,8 @@ fun PalettePickerSheet(
                 color = MaterialTheme.colorScheme.onSurface
             )
 
-            // Live mini preview showing frosted-glass chrome over matte harmonized cards
-            PaletteGlassPreview(
+            // Live mini preview showing calm solid chrome over harmonized note cards
+            PalettePreview(
                 paletteTheme = activeTheme,
                 isDark = isDark
             )
@@ -108,46 +105,12 @@ fun PalettePickerSheet(
                     )
                 }
             }
-
-            // Glassmorphism toggle so user can compare frosted chrome vs. solid matte pills
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onToggleGlass(!glassEnabled) }
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.palette_glass_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = stringResource(R.string.palette_glass_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Switch(
-                        checked = glassEnabled,
-                        onCheckedChange = onToggleGlass,
-                        modifier = Modifier.testTag("toggle_glass_switch")
-                    )
-                }
-            }
         }
     }
 }
 
 @Composable
-private fun PaletteGlassPreview(
+private fun PalettePreview(
     paletteTheme: CuratedPaletteTheme,
     isDark: Boolean
 ) {
@@ -199,15 +162,27 @@ private fun PaletteGlassPreview(
             }
         }
 
-        // Frosted-glass neutral floating pill on top
-        GlassChromeSurface(
+        // Solid opaque floating pill on top
+        val pillColor by animateColorAsState(
+            targetValue = if (isDark) paletteTheme.darkScheme.surfaceContainer else paletteTheme.lightScheme.surfaceContainerLowest,
+            animationSpec = PugillaresMotion.defaultEffectsSpec,
+            label = "preview_pill_bg"
+        )
+        val pillBorder by animateColorAsState(
+            targetValue = if (isDark) paletteTheme.darkScheme.outlineVariant else paletteTheme.lightScheme.outlineVariant,
+            animationSpec = PugillaresMotion.defaultEffectsSpec,
+            label = "preview_pill_border"
+        )
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp, vertical = 12.dp)
                 .height(38.dp)
                 .align(Alignment.TopCenter),
             shape = CircleShape,
-            elevation = 2.dp
+            color = pillColor,
+            border = BorderStroke(1.dp, pillBorder),
+            shadowElevation = if (isDark) 0.dp else 2.dp
         ) {
             Row(
                 modifier = Modifier

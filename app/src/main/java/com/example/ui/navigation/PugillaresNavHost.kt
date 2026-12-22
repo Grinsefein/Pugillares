@@ -517,9 +517,7 @@ fun PugillaresNavHost() {
     if (showPaletteSheet) {
         PalettePickerSheet(
             selectedPreset = notesState.syncSettings.palettePreset,
-            glassEnabled = notesState.syncSettings.glassmorphismEnabled,
             onSelectPreset = notesViewModel::setPalettePreset,
-            onToggleGlass = notesViewModel::setGlassmorphismEnabled,
             onDismiss = { showPaletteSheet = false }
         )
     }

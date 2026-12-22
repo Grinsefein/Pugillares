@@ -27,8 +27,7 @@ data class SyncSettings(
     val autoSyncEnabled: Boolean = true,
     val viewMode: ViewMode = ViewMode.GRID,
     val hasSeededDemo: Boolean = false,
-    val palettePreset: NotePalettePreset = NotePalettePreset.CLASSIC,
-    val glassmorphismEnabled: Boolean = true
+    val palettePreset: NotePalettePreset = NotePalettePreset.CLASSIC
 ) {
     val isServerConfigured: Boolean
         get() = serverUrl.isNotBlank()
@@ -46,7 +45,6 @@ class SyncPreferences(private val context: Context) {
         val VIEW_MODE = stringPreferencesKey("view_mode")
         val HAS_SEEDED_DEMO = booleanPreferencesKey("has_seeded_demo")
         val PALETTE_PRESET = stringPreferencesKey("palette_preset")
-        val GLASS_ENABLED = booleanPreferencesKey("glass_enabled")
     }
 
     val settingsFlow: Flow<SyncSettings> = context.syncDataStore.data.map { prefs ->
@@ -59,8 +57,7 @@ class SyncPreferences(private val context: Context) {
             autoSyncEnabled = prefs[Keys.AUTO_SYNC_ENABLED] ?: true,
             viewMode = ViewMode.fromString(prefs[Keys.VIEW_MODE]),
             hasSeededDemo = prefs[Keys.HAS_SEEDED_DEMO] ?: false,
-            palettePreset = NotePalettePreset.fromKey(prefs[Keys.PALETTE_PRESET]),
-            glassmorphismEnabled = prefs[Keys.GLASS_ENABLED] ?: true
+            palettePreset = NotePalettePreset.fromKey(prefs[Keys.PALETTE_PRESET])
         )
     }
 
@@ -87,12 +84,6 @@ class SyncPreferences(private val context: Context) {
     suspend fun updatePalettePreset(preset: NotePalettePreset) {
         context.syncDataStore.edit { prefs ->
             prefs[Keys.PALETTE_PRESET] = preset.key
-        }
-    }
-
-    suspend fun updateGlassmorphismEnabled(enabled: Boolean) {
-        context.syncDataStore.edit { prefs ->
-            prefs[Keys.GLASS_ENABLED] = enabled
         }
     }
 

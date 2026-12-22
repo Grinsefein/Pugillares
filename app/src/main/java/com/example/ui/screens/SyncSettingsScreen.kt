@@ -366,7 +366,7 @@ fun SyncSettingsScreen(
                 }
             }
 
-            // API Protocol Specification Reference Card
+            // Backend Architecture & API Protocol Reference Card
             item(key = "protocol_ref") {
                 Surface(
                     shape = RoundedCornerShape(22.dp),
@@ -377,7 +377,7 @@ fun SyncSettingsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
                             text = stringResource(R.string.sync_protocol_title),
@@ -385,18 +385,49 @@ fun SyncSettingsScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                        BackendSectionLabel("ENDPOINTS")
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "GET  /health  → { status, protocolVersion }\n" +
+                                    "POST /sync    ← { cursor, changes }\n" +
+                                    "              → { newCursor, appliedIds, changes }",
+                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(12.dp)
+                            )
+                        }
+
+                        BackendSectionLabel("ARCHITECTURE (data/)")
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "data/\n" +
+                                    "├── model/       Domain models & enums\n" +
+                                    "├── local/       Room DB, DAO, FTS4, Entities\n" +
+                                    "├── prefs/       DataStore sync cursor & settings\n" +
+                                    "├── remote/      Retrofit API & Moshi DTOs\n" +
+                                    "├── sync/        SyncEngine & WorkManager worker\n" +
+                                    "└── repository/  Single source of truth",
+                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(12.dp)
+                            )
+                        }
+
+                        BackendSectionLabel("SYNC GUARANTEES")
                         Text(
-                            text = "POST /sync\n" +
-                                "{ cursor: Long, changes: { notes, checklistItems, labels, noteLabels } }\n" +
-                                "→ { newCursor: Long, appliedIds: [...], changes: {...} }",
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFontFamily),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = "• UUIDv7 als Offline-Primärschlüssel\n" +
-                                "• localRevision == sentRevision Schutz gegen Race-Conditions\n" +
-                                "• trashedAt (Papierkorb) vs. deletedAt (Sync-Tombstone)\n" +
-                                "• Double-SortOrder mit automatischem Rebalancing (< 1e-6)",
+                            text = "• UUIDv7 offline primary keys\n" +
+                                "• localRevision == sentRevision race-condition guard\n" +
+                                "• trashedAt (Trash) vs. deletedAt (Sync tombstone)\n" +
+                                "• Double sortOrder with automatic rebalancing (< 1e-6)",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -497,3 +528,13 @@ private fun QueueChip(label: String, count: Int) {
         )
     }
 }
+
+@Composable
+private fun BackendSectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+        color = MaterialTheme.colorScheme.primary
+    )
+}
+

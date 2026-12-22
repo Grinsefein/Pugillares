@@ -18,6 +18,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -86,9 +87,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.delay
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -104,11 +104,11 @@ import com.example.data.model.SortMode
 import com.example.data.model.ViewMode
 import com.example.ui.components.ColorPickerSheet
 import com.example.ui.components.ExpressiveWavyCircularIndicator
-import com.example.ui.components.GlassChromeSurface
 import com.example.ui.components.LabelAssignSheet
 import com.example.ui.components.NoteCard
 import com.example.ui.components.WavySyncBar
 import com.example.ui.components.expressivePressScale
+import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.PugillaresMotion
 import com.example.ui.viewmodel.NotesUiState
 
@@ -146,12 +146,15 @@ fun NotesScreen(
         uiState.labels.firstOrNull { it.id == id }?.name
     }
     val bg = MaterialTheme.colorScheme.background
-    val topScrimBrush = remember(bg) {
-        Brush.verticalGradient(
-            0f to bg.copy(alpha = 0.92f),
-            0.62f to bg.copy(alpha = 0.68f),
-            1f to Color.Transparent
-        )
+    // Only show sync spinners/bars when a sync genuinely takes longer than 400ms.
+    var showSyncProgress by remember { mutableStateOf(false) }
+    LaunchedEffect(uiState.isSyncing) {
+        if (uiState.isSyncing) {
+            delay(400L)
+            showSyncProgress = true
+        } else {
+            showSyncProgress = false
+        }
     }
 
     Box(
@@ -159,56 +162,19 @@ fun NotesScreen(
             .fillMaxSize()
             .background(bg)
     ) {
-        // Detect label switches synchronously so the grid updates in place in 1 frame
-        // with zero teardown, zero alpha delay, and zero flying/bouncing cards.
-        var lastLabelId by remember { mutableStateOf(uiState.selectedLabelId) }
-        val isLabelSwitch = lastLabelId != uiState.selectedLabelId
-        SideEffect { lastLabelId = uiState.selectedLabelId }
-
-        if (uiState.notes.isEmpty()) {
-            CleanEmptyNotesState(
-                hasLabelFilter = activeLabelName != null,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(top = 72.dp)
-            )
-        } else {
-            NotesStaggeredGrid(
-                pinned = uiState.pinnedNotes,
-                others = uiState.otherNotes,
-                viewMode = uiState.viewMode,
-                selectedIds = uiState.selectedNoteIds,
-                isSelectionMode = uiState.isSelectionMode,
-                enableSwipeToTrash = uiState.viewMode == ViewMode.LIST && !uiState.isSelectionMode,
-                animateItems = !isLabelSwitch,
-                topExtraPadding = if (activeLabelName != null) 118.dp else 72.dp,
-                onOpenNote = onOpenNote,
-                onToggleSelection = onToggleSelection,
-                onSwipeTrashNote = onSwipeTrashNote,
-                onToggleChecklistItem = onToggleChecklistItem,
-                sharedTransitionScope = sharedTransitionScope,
-                animatedVisibilityScope = animatedVisibilityScope,
-                boundsTransform = boundsTransform,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
-
-        // Subtle fade scrim under status bar & frosted search pill (edges dissolve softly before glass!)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(108.dp)
-                .background(topScrimBrush)
-        )
-
-        // Floating top chrome (Search Pill <-> Selection Action Bar via AnimatedContent)
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.statusBars),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .fillMaxSize()
+                .background(bg)
         ) {
+            // Solid opaque top chrome (Search Pill <-> Selection Action Bar via AnimatedContent)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(bg)
+                    .windowInsetsPadding(WindowInsets.statusBars),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
             AnimatedContent(
                 targetState = uiState.isSelectionMode,
                 transitionSpec = {
@@ -232,6 +198,7 @@ fun NotesScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         KeepTopSearchBar(
                             uiState = uiState,
+                            showSyncProgress = showSyncProgress,
                             onOpenDrawer = onOpenDrawer,
                             onOpenSearch = onOpenSearch,
                             onToggleViewMode = onToggleViewMode,
@@ -243,9 +210,9 @@ fun NotesScreen(
                                 .padding(horizontal = 8.dp, vertical = 8.dp)
                         )
 
-                        // Subtle M3E wavy progress line only during active background sync
+                        // Subtle M3E wavy progress line only when background sync exceeds 400ms
                         AnimatedVisibility(
-                            visible = uiState.isSyncing,
+                            visible = showSyncProgress,
                             enter = fadeIn(PugillaresMotion.fastEffects()) + expandVertically(),
                             exit = fadeOut(PugillaresMotion.fastEffects()) + shrinkVertically()
                         ) {
@@ -296,6 +263,44 @@ fun NotesScreen(
                         }
                     }
                 }
+            }
+            }
+
+            // Detect label switches synchronously so the grid updates in place in 1 frame
+            // with zero teardown, zero alpha delay, and zero flying/bouncing cards.
+            var lastLabelId by remember { mutableStateOf(uiState.selectedLabelId) }
+            val isLabelSwitch = lastLabelId != uiState.selectedLabelId
+            SideEffect { lastLabelId = uiState.selectedLabelId }
+
+            if (uiState.notes.isEmpty()) {
+                CleanEmptyNotesState(
+                    hasLabelFilter = activeLabelName != null,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                )
+            } else {
+                NotesStaggeredGrid(
+                    pinned = uiState.pinnedNotes,
+                    others = uiState.otherNotes,
+                    viewMode = uiState.viewMode,
+                    selectedIds = uiState.selectedNoteIds,
+                    isSelectionMode = uiState.isSelectionMode,
+                    enableSwipeToTrash = uiState.viewMode == ViewMode.LIST && !uiState.isSelectionMode,
+                    applyStatusBarInsets = false,
+                    animateItems = !isLabelSwitch,
+                    topExtraPadding = 6.dp,
+                    onOpenNote = onOpenNote,
+                    onToggleSelection = onToggleSelection,
+                    onSwipeTrashNote = onSwipeTrashNote,
+                    onToggleChecklistItem = onToggleChecklistItem,
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedVisibilityScope = animatedVisibilityScope,
+                    boundsTransform = boundsTransform,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                )
             }
         }
 
@@ -435,6 +440,7 @@ private fun MorphingFabMenu(
 @Composable
 private fun KeepTopSearchBar(
     uiState: NotesUiState,
+    showSyncProgress: Boolean,
     onOpenDrawer: () -> Unit,
     onOpenSearch: () -> Unit,
     onToggleViewMode: () -> Unit,
@@ -458,13 +464,17 @@ private fun KeepTopSearchBar(
             )
         }
 
-        GlassChromeSurface(
+        val isDark = LocalIsDarkTheme.current
+        Surface(
             modifier = Modifier
                 .weight(1f)
                 .height(50.dp)
                 .testTag("search_bar_pill"),
             shape = CircleShape,
-            elevation = 2.dp
+            color = if (isDark) MaterialTheme.colorScheme.surfaceContainer
+            else MaterialTheme.colorScheme.surfaceContainerLowest,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            shadowElevation = if (isDark) 0.dp else 2.dp
         ) {
             Row(
                 modifier = Modifier
@@ -530,17 +540,22 @@ private fun KeepTopSearchBar(
             }
         }
 
-        SyncAvatarButton(uiState = uiState, onClick = onOpenSync)
+        SyncAvatarButton(
+            uiState = uiState,
+            showSyncProgress = showSyncProgress,
+            onClick = onOpenSync
+        )
     }
 }
 
 @Composable
 private fun SyncAvatarButton(
     uiState: NotesUiState,
+    showSyncProgress: Boolean,
     onClick: () -> Unit
 ) {
     val (icon, bg, tint, desc) = when {
-        uiState.isSyncing -> Quad(
+        showSyncProgress -> Quad(
             Icons.Outlined.Sync,
             MaterialTheme.colorScheme.primaryContainer,
             MaterialTheme.colorScheme.onPrimaryContainer,
@@ -588,7 +603,7 @@ private fun SyncAvatarButton(
         ) {
             Box(contentAlignment = Alignment.Center) {
                 AnimatedContent(
-                    targetState = uiState.isSyncing to icon,
+                    targetState = showSyncProgress to icon,
                     transitionSpec = {
                         (fadeIn(PugillaresMotion.fastEffectsFloat) +
                             scaleIn(PugillaresMotion.emphasizedSpatialFloat, initialScale = 0.72f)) togetherWith
@@ -633,9 +648,13 @@ private fun FabMenuOption(
             .testTag(tag)
             .clickable(onClick = onClick)
     ) {
-        GlassChromeSurface(
+        val isDark = LocalIsDarkTheme.current
+        Surface(
             shape = CircleShape,
-            elevation = 2.dp
+            color = if (isDark) MaterialTheme.colorScheme.surfaceContainer
+            else MaterialTheme.colorScheme.surfaceContainerLowest,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            shadowElevation = if (isDark) 0.dp else 2.dp
         ) {
             Text(
                 text = label,
@@ -664,12 +683,16 @@ private fun SelectionTopBar(
     onLabel: () -> Unit,
     onTrash: () -> Unit
 ) {
-    GlassChromeSurface(
+    val isDark = LocalIsDarkTheme.current
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 6.dp),
         shape = RoundedCornerShape(28.dp),
-        elevation = 3.dp
+        color = if (isDark) MaterialTheme.colorScheme.surfaceContainer
+        else MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = if (isDark) 0.dp else 3.dp
     ) {
         Row(
             modifier = Modifier

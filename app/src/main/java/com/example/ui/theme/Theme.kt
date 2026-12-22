@@ -26,13 +26,10 @@ val PugillaresShapes = Shapes(
 
 val LocalIsDarkTheme = staticCompositionLocalOf { false }
 val LocalPalettePreset = staticCompositionLocalOf { NotePalettePreset.CLASSIC }
-val LocalGlassEnabled = staticCompositionLocalOf { true }
-val LocalGlassTokens = staticCompositionLocalOf { NotePalettePreset.CLASSIC.themeDefinition().glass }
 
 @Composable
 fun PugillaresTheme(
     palettePreset: NotePalettePreset = NotePalettePreset.CLASSIC,
-    glassEnabled: Boolean = true,
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit
@@ -61,9 +58,7 @@ fun PugillaresTheme(
 
     CompositionLocalProvider(
         LocalIsDarkTheme provides darkTheme,
-        LocalPalettePreset provides palettePreset,
-        LocalGlassEnabled provides glassEnabled,
-        LocalGlassTokens provides definition.glass
+        LocalPalettePreset provides palettePreset
     ) {
         MaterialTheme(
             colorScheme = animatedScheme,

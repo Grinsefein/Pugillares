@@ -20,8 +20,7 @@ class MainActivity : ComponentActivity() {
                 initialValue = SyncSettings()
             )
             PugillaresTheme(
-                palettePreset = settings.palettePreset,
-                glassEnabled = settings.glassmorphismEnabled
+                palettePreset = settings.palettePreset
             ) {
                 PugillaresNavHost()
             }

@@ -62,12 +62,10 @@
     <string name="color_sand">Sand</string>
     <string name="color_rose">Rosé</string>
 
-    <!-- Curated Palettes & Glass -->
+    <!-- Curated Palettes -->
     <string name="nav_appearance">Farbpalette</string>
-    <string name="palette_sheet_title">Farbpalette &amp; Glas</string>
-    <string name="palette_preview_caption">Neutrales Milchglas über matten Notizen</string>
-    <string name="palette_glass_title">Glas-Effekt für Leisten</string>
-    <string name="palette_glass_desc">Dezentes Milchglas nur für schwebende Pills</string>
+    <string name="palette_sheet_title">Farbpalette</string>
+    <string name="palette_preview_caption">Ruhige Leisten über abgestimmten Notizen</string>
     <string name="palette_classic_name">Luftig</string>
     <string name="palette_classic_desc">Ruhiges Hellgrau mit sanften Pastelltönen</string>
     <string name="palette_botanical_name">Botanik</string>

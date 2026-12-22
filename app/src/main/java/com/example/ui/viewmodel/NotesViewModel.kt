@@ -224,12 +224,6 @@ class NotesViewModel(
         }
     }
 
-    fun setGlassmorphismEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            preferences.updateGlassmorphismEnabled(enabled)
-        }
-    }
-
     fun toggleSelection(noteId: String) {
         val current = _selectedNoteIds.value
         _selectedNoteIds.value = if (noteId in current) current - noteId else current + noteId
